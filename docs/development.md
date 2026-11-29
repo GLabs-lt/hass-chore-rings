@@ -24,7 +24,7 @@ custom_components/chore_rings/   # the integration (what HACS installs)
   const.py
   manifest.json
   strings.json, translations/
-  frontend/                      # built card bundle (committed; CI checks it is current)
+  frontend/                      # built card bundle (git-ignored; built for releases)
 frontend-src/                    # Lit + TypeScript cards, built with esbuild
 tests/                           # pytest + pytest-homeassistant-custom-component
 docs/spec.md                     # product and technical specification
@@ -93,8 +93,8 @@ npm run watch      # rebuilds custom_components/chore_rings/frontend/chore-rings
 npm test           # unit tests for the DOM-free logic (node --test)
 ```
 
-Commit the rebuilt bundle with any card change; CI fails if it doesn't match
-the source.
+The bundle is git-ignored (D-010). The release workflow builds it and
+attaches `chore_rings.zip` to each release, which is what HACS installs.
 
 Layout of `frontend-src/src/`:
 
@@ -117,5 +117,7 @@ Layout of `frontend-src/src/`:
 ## Releases
 
 Versions follow SemVer. Bump `version` in `manifest.json` (and
-`frontend-src/package.json`), tag `vX.Y.Z`, and publish a GitHub release; HACS
-picks up releases automatically.
+`frontend-src/package.json`), tag `vX.Y.Z`, and publish a GitHub release. The
+release workflow checks the tag matches both versions, builds the cards and
+attaches `chore_rings.zip`; HACS installs that zip (`zip_release` in
+`hacs.json`).

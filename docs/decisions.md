@@ -44,9 +44,13 @@ Format: `D-NNN · date · title`, then **Decision**, **Why** (if known), and
 ### D-009 · 2026-11-29 · No references to other apps
 **Decision:** The project never names or compares itself to any other reminder/chore app, in any file, UI text, commit, PR or release note.
 
+### D-010 · 2026-11-29 · Card bundle ships in a release zip
+**Decision:** The built card bundle is not committed. A release workflow builds it and attaches `chore_rings.zip` to each GitHub release; HACS installs that zip (`zip_release` in hacs.json).
+**Why:** Keeps generated code out of git. Installs from a branch rather than a release have no cards.
+**Affects:** .gitignore, .github/workflows/release.yml, hacs.json, docs/development.md.
+
 ---
 
 ## Open questions
 
 - Confirm no other project uses the name "Chore Rings" before the first release.
-- Ship the built card bundle in git, or build it in a release workflow and use `zip_release`?

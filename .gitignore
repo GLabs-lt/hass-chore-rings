@@ -16,7 +16,8 @@ config/
 # Frontend
 node_modules/
 frontend-src/dist/
-# The built card bundle is committed (CI checks it matches the source); maps are not.
+# The card bundle is built by `npm run build` and by the release workflow (D-010).
+custom_components/chore_rings/frontend/*.js
 custom_components/chore_rings/frontend/*.js.map
 
 # Editors / OS
