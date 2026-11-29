@@ -1,0 +1,271 @@
+/**
+ * Shared behaviour for every Chore Rings card: the chore subscription, the
+ * 30 s clock (paused off screen and in hidden tabs), the mini menu after a
+ * completion, the details dialog and colour overrides.
+ */
+
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { property, query, state } from "lit/decorators.js";
+
+import { callChore, complete, skip, snoozeUntil, undo } from "./actions";
+import "./dialog";
+import type { ChoreRingsDialog, DialogMode } from "./dialog";
+import { liveProgress, liveStatus, overdueBadge } from "./logic";
+import { t } from "./localize";
+import "./menu";
+import type { MenuAction } from "./menu";
+import { resolveAnimations } from "./ring";
+import "./ring";
+import { subscribeChores } from "./store";
+import type { AnimationMode, CardConfig, Chore, HomeAssistant, Snapshot } from "./types";
+
+const TICK_MS = 30_000;
+const MENU_MS = 10_000;
+
+export abstract class ChoreCardBase extends LitElement {
+  @property({ attribute: false }) hass?: HomeAssistant;
+  @state() protected config!: CardConfig;
+  @state() protected snapshot?: Snapshot;
+  @state() protected error?: string;
+  @state() protected now = Date.now();
+  @state() protected menuFor?: string;
+  @state() protected dialogChore?: string;
+  @query("chore-rings-dialog") protected dialog?: ChoreRingsDialog;
+
+  private _unsub?: () => void;
+  private _timer?: number;
+  private _menuTimer?: number;
+  private _visible = true;
+  private _observer?: IntersectionObserver;
+  private _onVisibility = () => this._syncClock();
+
+  setConfig(config: CardConfig): void {
+    if (!config) throw new Error("Invalid configuration");
+    this.config = { ...config };
+  }
+
+  protected get uiLang(): string {
+    return this.hass?.locale?.language ?? this.hass?.language ?? "en";
+  }
+
+  protected l(key: string): string {
+    return t(this.uiLang, key);
+  }
+
+  protected get animations(): AnimationMode {
+    return resolveAnimations(this.config?.animations);
+  }
+
+  connectedCallback(): void {
+    super.connectedCallback();
+    document.addEventListener("visibilitychange", this._onVisibility);
+    if ("IntersectionObserver" in window) {
+      this._observer = new IntersectionObserver((entries) => {
+        this._visible = entries.some((e) => e.isIntersecting);
+        this._syncClock();
+      });
+      this._observer.observe(this);
+    }
+    this._subscribe();
+    this._syncClock();
+  }
+
+  disconnectedCallback(): void {
+    super.disconnectedCallback();
+    document.removeEventListener("visibilitychange", this._onVisibility);
+    this._observer?.disconnect();
+    this._unsub?.();
+    this._unsub = undefined;
+    window.clearInterval(this._timer);
+    this._timer = undefined;
+    window.clearTimeout(this._menuTimer);
+  }
+
+  protected willUpdate(changed: PropertyValues<this>): void {
+    if (changed.has("hass")) this._subscribe();
+  }
+
+  protected updated(): void {
+    const colors = this.config?.colors ?? {};
+    for (const key of ["on_track", "due_soon", "due", "overdue"] as const) {
+      const value = colors[key];
+      const name = `--chore-rings-${key.replace("_", "-")}`;
+      if (value) this.style.setProperty(name, value);
+      else this.style.removeProperty(name);
+    }
+  }
+
+  private _subscribe(): void {
+    if (this._unsub || !this.hass || !this.isConnected) return;
+    this._unsub = subscribeChores(this.hass, (snapshot, error) => {
+      this.snapshot = snapshot;
+      this.error = error;
+      this.now = Date.now();
+    });
+  }
+
+  /** Run the 30 s clock only while the card is on screen and the tab visible. */
+  private _syncClock(): void {
+    const run = this._visible && !document.hidden && this.isConnected;
+    if (run && this._timer === undefined) {
+      this.now = Date.now();
+      this._timer = window.setInterval(() => (this.now = Date.now()), TICK_MS);
+    } else if (!run && this._timer !== undefined) {
+      window.clearInterval(this._timer);
+      this._timer = undefined;
+    }
+  }
+
+  protected chore(id: string | undefined): Chore | undefined {
+    return id ? this.snapshot?.chores.find((c) => c.chore_id === id) : undefined;
+  }
+
+  // --- interactions ----------------------------------------------------
+
+  protected async completeChore(chore: Chore): Promise<void> {
+    if (!this.hass) return;
+    this.openMenu(chore.chore_id);
+    const ok = await complete(this, this.hass, chore.chore_id);
+    if (!ok) this.menuFor = undefined;
+  }
+
+  protected openMenu(id: string): void {
+    this.menuFor = id;
+    window.clearTimeout(this._menuTimer);
+    this._menuTimer = window.setTimeout(() => (this.menuFor = undefined), MENU_MS);
+  }
+
+  protected async onMenu(chore: Chore, action: MenuAction): Promise<void> {
+    if (!this.hass) return;
+    this.menuFor = undefined;
+    if (action === "undo") await undo(this, this.hass, chore.chore_id);
+    else if (action === "skip") {
+      // Undo the completion first, then skip the cycle instead.
+      await undo(this, this.hass, chore.chore_id);
+      await skip(this, this.hass, chore.chore_id);
+    } else if (action === "details") this.openDialog("details", chore.chore_id);
+    else {
+      await undo(this, this.hass, chore.chore_id);
+      await snoozeUntil(this, this.hass, chore.chore_id, action.snooze);
+    }
+  }
+
+  protected async openDialog(mode: DialogMode, choreId?: string): Promise<void> {
+    this.dialogChore = choreId;
+    await this.updateComplete;
+    await this.dialog?.open(mode);
+  }
+
+  protected snoozeDefault(chore: Chore): Promise<boolean> {
+    return callChore(this, this.hass!, "snooze", { chore_id: chore.chore_id });
+  }
+
+  // --- rendering helpers -----------------------------------------------
+
+  protected renderRing(chore: Chore, size: number, index = 0) {
+    const status = liveStatus(chore, this.now);
+    return html`<div class="ring-wrap">
+      <chore-rings-ring
+        .progress=${liveProgress(chore, this.now)}
+        .status=${status}
+        .emoji=${chore.emoji}
+        .icon=${chore.icon ?? (chore.emoji ? null : "mdi:broom")}
+        .badge=${overdueBadge(chore, this.now)}
+        .size=${size}
+        .index=${index}
+        .animations=${this.animations}
+        .holdTime=${this.config.hold_time ?? 500}
+        .pulse=${Boolean(this.config.overdue_pulse)}
+        .label=${`${chore.name}: ${this.l(`status.${status}`)}`}
+        .interactive=${status !== "done"}
+        @ring-complete=${() => this.completeChore(chore)}
+        @ring-tap=${() => this.openDialog("details", chore.chore_id)}
+      ></chore-rings-ring>
+      ${this.menuFor === chore.chore_id
+        ? html`<chore-rings-menu
+            class="menu"
+            .language=${this.uiLang}
+            .canSkip=${chore.type === "interval" && chore.repeats}
+            @menu-action=${(ev: CustomEvent<MenuAction>) => this.onMenu(chore, ev.detail)}
+          ></chore-rings-menu>`
+        : nothing}
+    </div>`;
+  }
+
+  protected renderDialog() {
+    return html`<chore-rings-dialog
+      .hass=${this.hass}
+      .chore=${this.chore(this.dialogChore)}
+      .now=${this.now}
+      .animations=${this.animations}
+      @dialog-closed=${() => (this.dialogChore = undefined)}
+    ></chore-rings-dialog>`;
+  }
+
+  /** Placeholder while loading, or when the integration isn't set up. */
+  protected renderState() {
+    if (this.error) return html`<div class="empty">${this.l("info.not_set_up")}</div>`;
+    if (!this.snapshot) return html`<div class="empty">${this.l("info.loading")}</div>`;
+    return null;
+  }
+
+  static baseStyles = css`
+    :host {
+      --chore-rings-on-track: var(--success-color, #43a047);
+      --chore-rings-due-soon: var(--warning-color, #ffa600);
+      --chore-rings-due: var(--accent-color, #ff9800);
+      --chore-rings-overdue: var(--error-color, #db4437);
+      --chore-rings-idle: var(--disabled-text-color, #9e9e9e);
+    }
+    ha-card {
+      overflow: visible;
+    }
+    .card-header {
+      padding: 16px 16px 0;
+      font-size: 20px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ring-wrap {
+      position: relative;
+      display: inline-flex;
+      justify-content: center;
+    }
+    .menu {
+      position: absolute;
+      top: calc(100% + 4px);
+      z-index: 5;
+      min-width: 180px;
+    }
+    .empty {
+      padding: 16px;
+      color: var(--secondary-text-color);
+      text-align: center;
+    }
+    .add {
+      font: inherit;
+      border: none;
+      border-radius: 50%;
+      width: 36px;
+      height: 36px;
+      font-size: 22px;
+      line-height: 1;
+      cursor: pointer;
+      color: var(--text-primary-color, #fff);
+      background: var(--primary-color, #03a9f4);
+    }
+    .name {
+      font-size: 14px;
+      line-height: 1.2;
+      text-align: center;
+      overflow-wrap: anywhere;
+    }
+    .sub {
+      font-size: 12px;
+      color: var(--secondary-text-color);
+      text-align: center;
+    }
+  `;
+}

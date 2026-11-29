@@ -1,0 +1,210 @@
+/**
+ * Pure logic for the cards: live progress and status between server updates,
+ * filtering, sorting, agenda grouping and time formatting. No DOM here, so it
+ * is unit tested with node's test runner.
+ */
+
+import type { Chore, FilterConfig, SortMode, Status } from "./types";
+
+export const MAX_PROGRESS = 200;
+
+/** Statuses whose ring moves with time. */
+export const LIVE: ReadonlySet<Status> = new Set([
+  "on_track",
+  "due_soon",
+  "due",
+  "overdue",
+]);
+
+const URGENCY: Record<Status, number> = {
+  overdue: 0,
+  due: 1,
+  due_soon: 2,
+  snoozed: 3,
+  on_track: 4,
+  scheduled: 5,
+  out_of_season: 6,
+  paused: 7,
+  done: 8,
+};
+
+const PRIORITY = { high: 0, normal: 1, low: 2 } as const;
+
+const ms = (iso: string | null): number => (iso ? Date.parse(iso) : NaN);
+
+/** Elapsed share of the current interval, in percent (0 to 200). */
+export function liveProgress(chore: Chore, now: number): number {
+  if (chore.status === "done") return 100;
+  if (!LIVE.has(chore.status) && chore.status !== "snoozed") return chore.progress;
+  const start = ms(chore.cycle_start);
+  const due = ms(chore.next_due);
+  const span = due - start;
+  if (!(span > 0)) return now >= due ? MAX_PROGRESS : 0;
+  const value = ((now - start) / span) * 100;
+  return Math.min(Math.max(value, 0), MAX_PROGRESS);
+}
+
+/** Status at `now`, advancing past thresholds the server will cross later. */
+export function liveStatus(chore: Chore, now: number): Status {
+  if (!LIVE.has(chore.status)) {
+    if (chore.status === "snoozed" && chore.snoozed_until && now >= ms(chore.snoozed_until)) {
+      return now >= ms(chore.overdue_from) ? "overdue" : "due";
+    }
+    return chore.status;
+  }
+  if (now >= ms(chore.overdue_from)) return "overdue";
+  if (now >= ms(chore.next_due)) return "due";
+  if (chore.due_soon_from && now >= ms(chore.due_soon_from)) return "due_soon";
+  return chore.status === "overdue" || chore.status === "due" ? chore.status : "on_track";
+}
+
+/** Apply a card's filter options. Scheduled chores are hidden unless asked for. */
+export function filterChores(chores: Chore[], config: FilterConfig, now: number): Chore[] {
+  let result = chores;
+  if (config.chores?.length) {
+    const wanted = new Set(config.chores);
+    result = result.filter((c) => wanted.has(c.chore_id));
+  }
+  if (config.area?.length) {
+    const areas = new Set(config.area);
+    result = result.filter((c) => c.area !== null && areas.has(c.area));
+  }
+  if (config.label?.length) {
+    const labels = new Set(config.label);
+    result = result.filter((c) => c.labels.some((l) => labels.has(l)));
+  }
+  result = result.filter((c) => {
+    const status = liveStatus(c, now);
+    if (config.status?.length) return config.status.includes(status);
+    if (status === "scheduled" && !config.show_scheduled) return false;
+    if (status === "done") return false;
+    if (config.hide_on_track && (status === "on_track" || status === "snoozed")) return false;
+    return true;
+  });
+  result = sortChores(result, config.sort ?? "urgency", now);
+  if (config.max_items && config.max_items > 0) result = result.slice(0, config.max_items);
+  return result;
+}
+
+export function sortChores(chores: Chore[], sort: SortMode, now: number): Chore[] {
+  const copy = [...chores];
+  const byName = (a: Chore, b: Chore) => a.name.localeCompare(b.name);
+  if (sort === "name") return copy.sort(byName);
+  if (sort === "next_due") return copy.sort((a, b) => ms(a.next_due) - ms(b.next_due) || byName(a, b));
+  return copy.sort(
+    (a, b) =>
+      URGENCY[liveStatus(a, now)] - URGENCY[liveStatus(b, now)] ||
+      PRIORITY[a.priority] - PRIORITY[b.priority] ||
+      ms(a.next_due) - ms(b.next_due) ||
+      byName(a, b),
+  );
+}
+
+export type AgendaGroup = "overdue" | "today" | "week" | "later";
+
+/** Group chores for the agenda: Overdue / Today / This week / Later. */
+export function agendaGroups(chores: Chore[], now: number): Record<AgendaGroup, Chore[]> {
+  const groups: Record<AgendaGroup, Chore[]> = { overdue: [], today: [], week: [], later: [] };
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+  const weekEnd = new Date(today);
+  weekEnd.setDate(today.getDate() + 7);
+  for (const chore of chores) {
+    const status = liveStatus(chore, now);
+    const due = ms(chore.next_due);
+    if (status === "overdue") groups.overdue.push(chore);
+    else if (due < tomorrow.getTime() || status === "due") groups.today.push(chore);
+    else if (due < weekEnd.getTime()) groups.week.push(chore);
+    else groups.later.push(chore);
+  }
+  return groups;
+}
+
+/** Group chores by area id, keeping the given order; null = no area. */
+export function groupByArea(chores: Chore[]): Map<string | null, Chore[]> {
+  const groups = new Map<string | null, Chore[]>();
+  for (const chore of chores) {
+    const list = groups.get(chore.area) ?? [];
+    list.push(chore);
+    groups.set(chore.area, list);
+  }
+  return groups;
+}
+
+/** "+3d" style badge for overdue chores, or null. */
+export function overdueBadge(chore: Chore, now: number): string | null {
+  if (liveStatus(chore, now) !== "overdue") return null;
+  const late = now - ms(chore.next_due);
+  const hours = late / 3_600_000;
+  if (hours < 24) return `+${Math.max(1, Math.floor(hours))}h`;
+  return `+${Math.floor(hours / 24)}d`;
+}
+
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["year", 365 * 86_400_000],
+  ["month", 30 * 86_400_000],
+  ["week", 7 * 86_400_000],
+  ["day", 86_400_000],
+  ["hour", 3_600_000],
+  ["minute", 60_000],
+];
+
+/** "in 3 days", "2 hours ago", in the user's language. */
+export function relativeTime(iso: string, now: number, language = "en"): string {
+  const diff = ms(iso) - now;
+  const format = new Intl.RelativeTimeFormat(language, { numeric: "auto" });
+  for (const [unit, size] of UNITS) {
+    if (Math.abs(diff) >= size || unit === "minute") {
+      return format.format(Math.round(diff / size), unit);
+    }
+  }
+  return format.format(0, "minute");
+}
+
+/** Snooze presets: 1 h, tonight (20:00), tomorrow (09:00), 3 days. */
+export function snoozePresets(now: number): { key: string; until: Date }[] {
+  const tonight = new Date(now);
+  tonight.setHours(20, 0, 0, 0);
+  if (tonight.getTime() <= now + 30 * 60_000) tonight.setDate(tonight.getDate() + 1);
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  tomorrow.setHours(9, 0, 0, 0);
+  return [
+    { key: "hour", until: new Date(now + 3_600_000) },
+    { key: "tonight", until: tonight },
+    { key: "tomorrow", until: tomorrow },
+    { key: "three_days", until: new Date(now + 3 * 86_400_000) },
+  ];
+}
+
+/** Days between consecutive completions, oldest first, for the history chart. */
+export function intervalsInDays(completedAt: string[]): number[] {
+  const times = completedAt.map(ms).sort((a, b) => a - b);
+  const out: number[] = [];
+  for (let i = 1; i < times.length; i++) out.push((times[i] - times[i - 1]) / 86_400_000);
+  return out;
+}
+
+/** Planned interval in days, or null for end date chores. */
+export function plannedDays(chore: Chore): number | null {
+  if (chore.type !== "interval" || !chore.due_after || !chore.due_unit) return null;
+  const perUnit = { hour: 1 / 24, day: 1, week: 7, month: 30.44, year: 365.24 }[chore.due_unit];
+  return chore.due_after * perUnit;
+}
+
+/** Convert an ISO time to the value of an <input type="datetime-local">. */
+export function toLocalInput(iso: string | null): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Convert an <input type="datetime-local"> value to an ISO time. */
+export function fromLocalInput(value: string): string | null {
+  if (!value) return null;
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}

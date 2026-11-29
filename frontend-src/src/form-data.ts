@@ -1,0 +1,78 @@
+/** The chore form's draft and its conversion to chore_rings action data. */
+
+import { fromLocalInput, toLocalInput } from "./logic";
+import type { Chore, Unit } from "./types";
+
+export interface Draft {
+  name: string;
+  emoji: string;
+  type: "interval" | "end_date";
+  due_after: number;
+  due_unit: Unit;
+  repeats: boolean;
+  repeat_from: "last_completion" | "fixed_interval";
+  start: string;
+  end: string;
+  grace_hours: number;
+  area_id: string;
+  notes: string;
+  priority: "low" | "normal" | "high";
+  effort: string;
+}
+
+export function draftFrom(chore?: Chore): Draft {
+  return {
+    name: chore?.name ?? "",
+    emoji: chore?.emoji ?? "",
+    type: chore?.type ?? "interval",
+    due_after: chore?.due_after ?? 1,
+    due_unit: chore?.due_unit ?? "week",
+    repeats: chore?.repeats ?? true,
+    repeat_from: chore?.repeat_from ?? "last_completion",
+    start: chore ? toLocalInput(chore.start) : "",
+    end: chore ? toLocalInput(chore.end) : "",
+    grace_hours: chore ? chore.grace_period / 3600 : 0,
+    area_id: chore?.area ?? "",
+    notes: chore?.notes ?? "",
+    priority: chore?.priority ?? "normal",
+    effort: chore?.effort ? String(chore.effort) : "",
+  };
+}
+
+function build(draft: Draft): Record<string, unknown> {
+  const data: Record<string, unknown> = {
+    name: draft.name.trim(),
+    emoji: draft.emoji.trim() || null,
+    type: draft.type,
+    area_id: draft.area_id || null,
+    notes: draft.notes.trim() || null,
+    priority: draft.priority,
+    effort: draft.effort ? Number(draft.effort) : null,
+    grace_period: { hours: draft.grace_hours || 0 },
+  };
+  if (draft.type === "interval") {
+    data.due_after = draft.due_after;
+    data.due_unit = draft.due_unit;
+    data.repeats = draft.repeats;
+    data.repeat_from = draft.repeat_from;
+  } else {
+    data.end = fromLocalInput(draft.end);
+  }
+  const start = fromLocalInput(draft.start);
+  if (start) data.start = start;
+  return data;
+}
+
+/** Turn a draft into action data; only changed fields when editing. */
+export function draftToData(draft: Draft, original?: Chore): Record<string, unknown> {
+  const data = build(draft);
+  if (!original) {
+    for (const key of Object.keys(data)) if (data[key] === null) delete data[key];
+    return data;
+  }
+  const before = build(draftFrom(original));
+  for (const key of Object.keys(data)) {
+    if (JSON.stringify(data[key]) === JSON.stringify(before[key])) delete data[key];
+  }
+  return data;
+}
