@@ -36,6 +36,8 @@ export class ChoreRingsDialog extends LitElement {
   @state() private _moreActions = false;
   @state() private _customSnooze = "";
   @query("dialog") private _dialog?: HTMLDialogElement;
+  /** Whether the current press started on the backdrop. */
+  private _pressOnBackdrop = false;
 
   private get _lang(): string {
     return this.hass?.locale?.language ?? this.hass?.language ?? "en";
@@ -101,10 +103,22 @@ export class ChoreRingsDialog extends LitElement {
     return html`<dialog
       aria-labelledby="dialog-title"
       @close=${() => this.dispatchEvent(new CustomEvent("chore-rings-dialog-closed", { bubbles: true, composed: true }))}
-      @click=${(ev: Event) => ev.target === this._dialog && this.close()}
+      @pointerdown=${(ev: Event) => (this._pressOnBackdrop = ev.target === this._dialog)}
+      @click=${this._backdropClick}
     >
       <div class="content">${this._renderContent()}</div>
     </dialog>`;
+  }
+
+  /**
+   * Close on a click on the backdrop, but only when the press started there
+   * too. On a touch screen the click from the tap that opened the dialog
+   * arrives after it opened, on the backdrop, and must not close it again.
+   */
+  private _backdropClick(ev: Event): void {
+    const onBackdrop = ev.target === this._dialog && this._pressOnBackdrop;
+    this._pressOnBackdrop = false;
+    if (onBackdrop) this.close();
   }
 
   private _renderContent() {
