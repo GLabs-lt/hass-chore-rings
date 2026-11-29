@@ -304,3 +304,21 @@ get_history:
       selector:
         datetime:
     person: *person
+
+import_chores:
+  fields:
+    packs:
+      selector:
+        select:
+          translation_key: starter_pack
+          multiple: true
+          options:
+            - kitchen
+            - bathroom
+            - outdoor
+            - car
+            - pets
+    chores:
+      example: '[{"name": "Water the plants", "emoji": "🪴", "due_after": 3, "due_unit": "day"}]'
+      selector:
+        object:

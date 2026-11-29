@@ -27,6 +27,15 @@ const en = {
   rotation: { none: "No rotation", round_robin: "Take turns", least_recent: "Least recent first" },
   summary: { score: "Household score", overdue: "overdue", due_today: "due today", due_soon: "due soon" },
   person: { due: "to do", this_week: "this week", streak: "on time in a row", shared: "shared" },
+  panel: {
+    title: "Chores",
+    chores: "Chores",
+    history: "History",
+    search: "Search chores",
+    all_areas: "All areas",
+    everyone: "Everyone",
+    any_status: "Any status",
+  },
   history: { today: "Today", yesterday: "Yesterday", late: "late", someone: "Someone" },
   action: {
     complete: "Complete",
@@ -134,6 +143,7 @@ const en = {
     summary_description: "Household score with overdue, due today and due soon chips.",
     history: "Chore Rings: history",
     history_description: "Timeline of recent completions: who did what, and when.",
+    tile_feature: "Chore Rings: complete",
   },
 };
 

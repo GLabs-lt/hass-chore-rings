@@ -3,6 +3,7 @@
   "name": "Chore Rings",
   "after_dependencies": [
     "frontend",
+    "panel_custom",
     "recorder"
   ],
   "categories": [
@@ -22,5 +23,5 @@
   "issue_tracker": "https://github.com/GLabs-lt/hass-chore-rings/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.4.0"
+  "version": "0.5.0"
 }

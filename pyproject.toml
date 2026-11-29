@@ -1,6 +1,6 @@
 [project]
 name = "hass-chore-rings"
-version = "0.4.0"
+version = "0.5.0"
 description = "Chore Rings: household chores as progress rings in Home Assistant"
 requires-python = ">=3.13"
 license = "MIT"

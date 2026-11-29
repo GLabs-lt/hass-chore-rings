@@ -28,6 +28,14 @@ The cards are loaded automatically; add them from the dashboard's card picker
 
 The grid and agenda cards can also filter by person.
 
+**Tile card feature:** on a built-in tile card for a chore's status sensor,
+add the feature "Chore Rings: complete" for a mini ring and a Complete button
+(with Undo right after).
+
+**Chores panel:** the "Chores" sidebar entry lists every chore with search and
+filters (area, person, status), adds and edits chores, and has a household
+history tab.
+
 **Hold** a ring to complete the chore; a menu then offers Undo, Snooze, Skip
 and Details. **Tap** a ring for details: history, notes, snooze, skip, pause,
 edit and delete. In the agenda, **swipe right** to complete and **left** to
@@ -40,6 +48,25 @@ hide_on_track: true
 area: [kitchen]
 animations: full   # full | reduced | off (reduced is automatic when the OS asks)
 ```
+
+## Starter chores
+
+Setup ends with optional starter packs (Kitchen, Bathroom, Outdoor, Car,
+Pets). Each pack's chores go to an area with the pack's name if you have one.
+Add packs later, or a list of your own chores, with `chore_rings.import_chores`:
+
+```yaml
+action: chore_rings.import_chores
+data:
+  packs: [pets]
+  chores:
+    - name: Water the plants
+      emoji: "🪴"
+      due_after: 3
+      due_unit: day
+```
+
+Chores whose name already exists are skipped.
 
 ## Quick start without cards
 
@@ -91,7 +118,8 @@ Without targets (and no default targets), a persistent notification is shown.
 Global settings (Settings → Devices & services → Chore Rings → Configure):
 quiet hours (messages wait until they end; high-priority chores still come
 through as time-sensitive), default targets, "only when home", a daily digest
-time and a Sunday-evening weekly summary.
+time (optionally read aloud on media players or voice assistants) and a
+Sunday-evening weekly summary.
 
 ## Household
 

@@ -48,3 +48,40 @@ async def async_register_cards(hass: HomeAssistant) -> str | None:
         add_extra_js_url(hass, versioned)
     hass.data[DATA_REGISTERED] = versioned
     return versioned
+
+
+PANEL_URL = "chore-rings"
+PANEL_COMPONENT = "chore-rings-panel"
+PANEL_ICON = "mdi:broom"
+# Matches the to-do list's friendly name, which the spec fixes as "Chores".
+PANEL_TITLE = "Chores"
+
+
+async def async_register_panel(hass: HomeAssistant) -> None:
+    """Add the "Chores" sidebar panel, served from the card bundle."""
+    url = hass.data.get(DATA_REGISTERED) or await async_register_cards(hass)
+    if url is None or "frontend" not in hass.config.components:
+        return
+    from homeassistant.components import panel_custom
+
+    if PANEL_URL in hass.data.get("frontend_panels", {}):
+        return
+    await panel_custom.async_register_panel(
+        hass,
+        frontend_url_path=PANEL_URL,
+        webcomponent_name=PANEL_COMPONENT,
+        sidebar_title=PANEL_TITLE,
+        sidebar_icon=PANEL_ICON,
+        module_url=url,
+        require_admin=False,
+        config={},
+    )
+
+
+def async_remove_panel(hass: HomeAssistant) -> None:
+    """Remove the sidebar panel when the integration unloads."""
+    if "frontend" not in hass.config.components:
+        return
+    from homeassistant.components.frontend import async_remove_panel as remove
+
+    remove(hass, PANEL_URL, warn_if_unknown=False)

@@ -2,8 +2,9 @@
 
 Setup asks for the household name and default due time, the ring thresholds
 and default grace period, then quiet hours, default notification targets and
-the digest. The options flow changes any of these later and toggles
-minimal-entities mode.
+the digest. A last step offers starter chore packs. The options flow changes any of
+these later (except the packs, which the import_chores action adds) and
+toggles minimal-entities mode.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ import voluptuous as vol
 from .const import (
     CONF_DEFAULT_DUE_TIME,
     CONF_DEFAULT_TARGETS,
+    CONF_DIGEST_SPEAKERS,
     CONF_DIGEST_TARGETS,
     CONF_DIGEST_TIME,
     CONF_DUE_SOON_AT,
@@ -33,6 +35,8 @@ from .const import (
     CONF_MINIMAL_ENTITIES,
     CONF_QUIET_END,
     CONF_QUIET_START,
+    CONF_STARTER_PACKS,
+    CONF_TTS_ENGINE,
     CONF_WEEKLY_SUMMARY,
     DEFAULT_DUE_SOON_AT,
     DEFAULT_DUE_TIME,
@@ -42,6 +46,7 @@ from .const import (
     DOMAIN,
     NAME,
 )
+from .packs import PACKS
 
 PERCENT_SELECTOR = selector.NumberSelector(
     selector.NumberSelectorConfig(
@@ -126,11 +131,37 @@ def notifications_schema(defaults: dict[str, Any]) -> vol.Schema:
                 CONF_DIGEST_TARGETS,
                 description={"suggested_value": defaults.get(CONF_DIGEST_TARGETS)},
             ): TARGETS_SELECTOR,
+            vol.Optional(
+                CONF_DIGEST_SPEAKERS,
+                description={"suggested_value": defaults.get(CONF_DIGEST_SPEAKERS)},
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(
+                    domain=["media_player", "assist_satellite"], multiple=True
+                )
+            ),
+            vol.Optional(
+                CONF_TTS_ENGINE,
+                description={"suggested_value": defaults.get(CONF_TTS_ENGINE)},
+            ): selector.EntitySelector(selector.EntitySelectorConfig(domain="tts")),
             vol.Required(
                 CONF_WEEKLY_SUMMARY, default=defaults.get(CONF_WEEKLY_SUMMARY, False)
             ): selector.BooleanSelector(),
         }
     )
+
+
+STARTER_SCHEMA = vol.Schema(
+    {
+        vol.Optional(CONF_STARTER_PACKS, default=[]): selector.SelectSelector(
+            selector.SelectSelectorConfig(
+                options=list(PACKS),
+                multiple=True,
+                mode=selector.SelectSelectorMode.LIST,
+                translation_key="starter_pack",
+            )
+        )
+    }
+)
 
 
 class ChoreRingsConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -174,10 +205,19 @@ class ChoreRingsConfigFlow(ConfigFlow, domain=DOMAIN):
         """Quiet hours, default notification targets and the digest."""
         if user_input is not None:
             self._data.update(user_input)
-            return self.async_create_entry(title=NAME, data=self._data)
+            return await self.async_step_starter()
         return self.async_show_form(
             step_id="notifications", data_schema=notifications_schema({})
         )
+
+    async def async_step_starter(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer starter chore packs, created on first setup."""
+        if user_input is not None:
+            self._data.update(user_input)
+            return self.async_create_entry(title=NAME, data=self._data)
+        return self.async_show_form(step_id="starter", data_schema=STARTER_SCHEMA)
 
 
 class ChoreRingsOptionsFlow(OptionsFlow):

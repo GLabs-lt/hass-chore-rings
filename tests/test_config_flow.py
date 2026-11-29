@@ -3,6 +3,7 @@
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers import area_registry
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.chore_rings.const import (
@@ -16,6 +17,7 @@ from custom_components.chore_rings.const import (
     CONF_MINIMAL_ENTITIES,
     CONF_QUIET_END,
     CONF_QUIET_START,
+    CONF_STARTER_PACKS,
     CONF_WEEKLY_SUMMARY,
     DOMAIN,
 )
@@ -51,6 +53,14 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
             CONF_WEEKLY_SUMMARY: True,
         },
     )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "starter"
+
+    area_registry.async_get(hass).async_create("Kitchen")
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_STARTER_PACKS: ["kitchen", "pets"]}
+    )
+    await hass.async_block_till_done()
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Chore Rings"
     assert result["data"] == {
@@ -62,7 +72,19 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
         CONF_QUIET_END: "06:30:00",
         CONF_HOME_ONLY: False,
         CONF_WEEKLY_SUMMARY: True,
+        CONF_STARTER_PACKS: ["kitchen", "pets"],
     }
+    # The packs are created once on setup, then dropped from the entry.
+    entry = result["result"]
+    assert CONF_STARTER_PACKS not in entry.data
+    manager = entry.runtime_data
+    names = {manager.chore(c).name: manager.chore(c) for c in manager.chore_ids}
+    assert len(names) == 9
+    kitchen = area_registry.async_get(hass).async_get_area_by_name("Kitchen")
+    assert kitchen is not None
+    assert names["Descale the kettle"].area_id == kitchen.id
+    assert names["Clean the litter box"].area_id is None
+    assert names["Clean the litter box"].due_every == 1
 
 
 async def test_single_instance_only(hass: HomeAssistant) -> None:

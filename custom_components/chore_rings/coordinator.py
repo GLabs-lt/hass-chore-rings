@@ -34,6 +34,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_DEFAULT_DUE_TIME,
     CONF_DEFAULT_TARGETS,
+    CONF_DIGEST_SPEAKERS,
     CONF_DIGEST_TARGETS,
     CONF_DIGEST_TIME,
     CONF_DUE_SOON_AT,
@@ -43,6 +44,7 @@ from .const import (
     CONF_MINIMAL_ENTITIES,
     CONF_QUIET_END,
     CONF_QUIET_START,
+    CONF_TTS_ENGINE,
     CONF_WEEKLY_SUMMARY,
     DEFAULT_DUE_SOON_AT,
     DEFAULT_DUE_TIME,
@@ -129,6 +131,9 @@ class Settings:
     digest_time: time | None = None
     digest_targets: list[str] = field(default_factory=list)
     weekly_summary: bool = False
+    # media_player.* / assist_satellite.* entities that read the digest aloud.
+    digest_speakers: list[str] = field(default_factory=list)
+    tts_engine: str | None = None
 
     @classmethod
     def from_entry(cls, entry: ConfigEntry) -> Settings:
@@ -153,6 +158,8 @@ class Settings:
             digest_time=_time(conf.get(CONF_DIGEST_TIME)),
             digest_targets=list(conf.get(CONF_DIGEST_TARGETS) or []),
             weekly_summary=bool(conf.get(CONF_WEEKLY_SUMMARY, False)),
+            digest_speakers=list(conf.get(CONF_DIGEST_SPEAKERS) or []),
+            tts_engine=conf.get(CONF_TTS_ENGINE) or None,
         )
 
 
@@ -535,6 +542,25 @@ class ChoreManager:
         async_dispatcher_send(self.hass, SIGNAL_CHORE_ADDED, chore.id)
         self._fire(EVENT_CREATED, {"chore_id": chore.id, "name": chore.name}, context)
         return chore
+
+    async def async_import_chores(
+        self, chores: list[dict[str, Any]], context: Context | None = None
+    ) -> tuple[list[Chore], list[str]]:
+        """Create several chores, skipping names that already exist.
+
+        Returns the created chores and the names that were skipped.
+        """
+        existing = {c.name.casefold() for c in self._data.chores.values()}
+        created: list[Chore] = []
+        skipped: list[str] = []
+        for fields in chores:
+            name = str(fields.get("name", "")).strip()
+            if name.casefold() in existing:
+                skipped.append(name)
+                continue
+            existing.add(name.casefold())
+            created.append(await self.async_create_chore(fields, context))
+        return created, skipped
 
     async def async_update_chore(
         self, chore_id: str, changes: dict[str, Any], context: Context | None = None

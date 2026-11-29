@@ -1,6 +1,7 @@
 /**
- * Entry point for the Chore Rings Lovelace cards. The integration serves this
- * bundle and loads it on every dashboard, so no resource needs adding.
+ * Entry point for the Chore Rings Lovelace cards, the tile card feature and
+ * the "Chores" sidebar panel. The integration serves this bundle and loads it
+ * on every dashboard, so no resource needs adding.
  */
 
 import "./cards/agenda-card";
@@ -10,9 +11,11 @@ import "./cards/person-card";
 import "./cards/ring-card";
 import "./cards/summary-card";
 import "./editor";
+import "./panel";
+import { registerTileFeature } from "./tile-feature";
 import { t } from "./localize";
 
-export const CARD_VERSION = "0.4.0";
+export const CARD_VERSION = "0.5.0";
 
 interface CustomCardEntry {
   type: string;
@@ -48,5 +51,7 @@ for (const [type, key] of [
     });
   }
 }
+
+registerTileFeature(language);
 
 console.info(`%c CHORE-RINGS-CARDS %c ${CARD_VERSION} `, "color: white; background: #2e7d32", "");

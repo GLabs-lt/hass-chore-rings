@@ -18,10 +18,11 @@ custom_components/chore_rings/   # the integration (what HACS installs)
   store.py                       # persistence + migrations
   services.py, services.yaml     # chore_rings.* actions
   websocket.py                   # chore_rings/list, /subscribe, /history for the cards
-  frontend.py                    # serves the card bundle and loads it on dashboards
+  frontend.py                    # serves the card bundle, loads it on dashboards, adds the panel
   entity.py                      # shared device and base entities
   notify.py                      # notifier: triggers, quiet hours, buttons, digest
   statistics.py                  # long-term statistics from completions
+  packs.py                       # starter chore packs
   device_trigger.py              # automation editor triggers on the device
   sensor.py binary_sensor.py button.py switch.py todo.py calendar.py
   const.py
@@ -109,6 +110,7 @@ Layout of `frontend-src/src/`:
 - `base.ts`: shared card behaviour (30 s clock paused off screen, mini menu, dialog)
 - `cards/`: the cards; `dialog.ts`, `form.ts`, `menu.ts`: details, chore form, mini menu
 - `editor.ts`: visual card editors on `<ha-form>`
+- `panel.ts`: the "Chores" sidebar panel; `tile-feature.ts`: the tile card feature
 - `localize.ts`: card UI text
 
 ## CI

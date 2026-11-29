@@ -35,6 +35,7 @@ from .models import (
     Status,
     Unit,
 )
+from .packs import PACKS, pack_chores
 
 ATTR_CHORE_ID = "chore_id"
 ATTR_ENTITY_ID = "entity_id"
@@ -54,6 +55,7 @@ SERVICE_RESUME_ALL = "resume_all"
 SERVICE_GET_CHORES = "get_chores"
 SERVICE_REASSIGN = "reassign"
 SERVICE_GET_HISTORY = "get_history"
+SERVICE_IMPORT = "import_chores"
 
 
 def _date_or_datetime(value: Any) -> date | datetime:
@@ -169,6 +171,12 @@ GET_CHORES_SCHEMA = vol.Schema(
 )
 REASSIGN_SCHEMA = vol.Schema({**TARGET, vol.Optional("person"): vol.Any(None, PERSON)})
 DELETE_SCHEMA = vol.Schema({**TARGET, vol.Optional("keep_history", default=True): bool})
+IMPORT_SCHEMA = vol.Schema(
+    {
+        vol.Optional("packs", default=[]): vol.All(cv.ensure_list, [vol.In(PACKS)]),
+        vol.Optional("chores", default=[]): vol.All(cv.ensure_list, [CREATE_SCHEMA]),
+    }
+)
 GET_HISTORY_SCHEMA = vol.Schema(
     {
         **TARGET,
@@ -395,6 +403,16 @@ def async_setup_services(hass: HomeAssistant) -> None:
             "summary": summary,
         }
 
+    async def import_chores(call: ServiceCall) -> ServiceResponse:
+        manager = _manager(hass)
+        fields = pack_chores(manager, call.data["packs"])
+        fields += [chore_fields(manager, dict(c)) for c in call.data["chores"]]
+        created, skipped = await manager.async_import_chores(fields, call.context)
+        return {
+            "created": [manager.describe(c.id) for c in created],
+            "skipped": skipped,
+        }
+
     optional = SupportsResponse.OPTIONAL
     services: list[tuple[str, Any, vol.Schema, SupportsResponse]] = [
         (SERVICE_COMPLETE, complete, COMPLETE_SCHEMA, optional),
@@ -411,6 +429,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         (SERVICE_RESUME_ALL, resume_all, vol.Schema({}), SupportsResponse.NONE),
         (SERVICE_GET_CHORES, get_chores, GET_CHORES_SCHEMA, SupportsResponse.ONLY),
         (SERVICE_REASSIGN, reassign, REASSIGN_SCHEMA, SupportsResponse.NONE),
+        (SERVICE_IMPORT, import_chores, IMPORT_SCHEMA, optional),
         (
             SERVICE_GET_HISTORY,
             get_history,
