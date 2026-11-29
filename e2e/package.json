@@ -1,0 +1,19 @@
+{
+  "name": "chore-rings-e2e",
+  "version": "0.0.0",
+  "private": true,
+  "description": "End-to-end tests: a real Home Assistant with Chore Rings, driven by Playwright",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2"
+  }
+}

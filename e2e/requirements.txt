@@ -1,0 +1,13 @@
+# Python side of the e2e tests: the Home Assistant the unit tests already pin
+# (through pytest-homeassistant-custom-component), plus the requirements of
+# the integrations its frontend and websocket API load. Keep these in step
+# with the manifests in homeassistant/components when the pin moves.
+-r ../requirements_test.txt
+home-assistant-frontend==20260128.6
+hassil==3.5.0
+home-assistant-intents==2026.1.28
+PyTurboJPEG==1.8.0
+ha-ffmpeg==3.2.2
+mutagen==1.47.0
+pymicro-vad==1.0.1
+pyspeex-noise==1.0.2

@@ -1,0 +1,38 @@
+/** UI helpers for the Chore Rings cards and panel. */
+
+import { expect, type Locator, type Page } from "@playwright/test";
+
+/** Hold a ring long enough to complete it (the default hold time is 500 ms). */
+export async function holdRing(page: Page, ring: Locator, ms = 900): Promise<void> {
+  await ring.scrollIntoViewIfNeeded();
+  const box = await ring.boundingBox();
+  if (!box) throw new Error("Ring is not visible");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(ms);
+  await page.mouse.up();
+}
+
+/** The ring of one chore, found by its accessible label "<name>: <status>". */
+export function ring(scope: Page | Locator, name: string): Locator {
+  return scope.getByRole("button", { name: new RegExp(`^${escape(name)}: `) });
+}
+
+/** A `YYYY-MM-DDTHH:mm` value for a datetime-local input, `days` from now. */
+export function localInput(days: number, hour?: number): string {
+  const d = new Date(Date.now() + days * 86_400_000);
+  if (hour !== undefined) d.setHours(hour, 0, 0, 0);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** Open the "Chores" sidebar panel and wait for its list. */
+export async function openPanel(page: Page): Promise<void> {
+  await page.goto("/chore-rings");
+  await expect(page.getByRole("tab", { name: "Chores" })).toBeVisible();
+  await expect(page.getByText("Loading chores…")).toBeHidden();
+}
+
+function escape(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}

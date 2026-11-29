@@ -24,3 +24,10 @@ custom_components/chore_rings/frontend/*.js.map
 .vscode/
 .idea/
 .DS_Store
+
+# End-to-end tests
+e2e/node_modules/
+e2e/.ha-config/
+e2e/.auth/
+e2e/test-results/
+e2e/playwright-report/

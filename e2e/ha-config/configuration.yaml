@@ -1,0 +1,34 @@
+# Home Assistant config for the end-to-end tests. Only what the integration
+# and the UI need, so startup is quick and nothing is installed at runtime.
+homeassistant:
+  name: E2E Home
+  time_zone: Europe/Vilnius
+  country: LT
+  unit_system: metric
+  currency: EUR
+  latitude: 54.687
+  longitude: 25.279
+  elevation: 112
+  external_url: http://127.0.0.1:8123
+  internal_url: http://127.0.0.1:8123
+
+http:
+  server_host: 127.0.0.1
+  server_port: 8123
+
+frontend:
+config:
+onboarding:
+person:
+recorder:
+  commit_interval: 1
+history:
+logbook:
+search:
+system_log:
+
+logger:
+  default: warning
+  logs:
+    custom_components.chore_rings: debug
+    custom_components.e2e_notify: debug

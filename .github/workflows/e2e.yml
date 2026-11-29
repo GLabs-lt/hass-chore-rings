@@ -1,0 +1,91 @@
+name: E2E
+
+# A real Home Assistant with Chore Rings, driven by Playwright through setup,
+# the chore form, dashboard cards, card actions and notifications.
+# See CONTRIBUTING.md for running it locally.
+
+on:
+  pull_request:
+    paths:
+      - "custom_components/**"
+      - "frontend-src/**"
+      - "e2e/**"
+      - "requirements_test.txt"
+      - ".github/workflows/e2e.yml"
+  push:
+    branches: [main]
+    paths:
+      - "custom_components/**"
+      - "frontend-src/**"
+      - "e2e/**"
+      - "requirements_test.txt"
+      - ".github/workflows/e2e.yml"
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: E2E (Home Assistant + Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements_test.txt
+            e2e/requirements.txt
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            frontend-src/package-lock.json
+            e2e/package-lock.json
+
+      - name: Install Home Assistant
+        run: pip install -r e2e/requirements.txt
+
+      - name: Build the cards
+        working-directory: frontend-src
+        run: |
+          npm ci
+          npm run build
+
+      - name: Install Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Typecheck the tests
+        working-directory: e2e
+        run: npm run typecheck
+
+      - name: Run the e2e tests
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Upload report, traces and the Home Assistant log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-results
+          include-hidden-files: true
+          retention-days: 14
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+            e2e/.ha-config/home-assistant.log
