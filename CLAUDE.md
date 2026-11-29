@@ -8,10 +8,15 @@ Chore Rings is a Home Assistant custom integration (domain `chore_rings`) that
 tracks household chores as "time since last done" progress rings, with opt-in
 notifications and bundled Lovelace cards. Distributed through HACS.
 
-- **Spec (source of truth for behaviour):** [docs/spec.md](docs/spec.md)
-- **Decision log:** [docs/decisions.md](docs/decisions.md). Read it before
-  proposing a design; don't reopen a recorded decision unless asked. Use the
-  `decisions` skill to look up and record decisions.
+- **Behaviour:** the user docs in [docs/](docs/) (chores, cards, entities,
+  actions, notifications, configuration) describe how the integration works.
+  Keep the page a change affects up to date in the same PR.
+- **Decisions:** one file per decision in [docs/decisions/](docs/decisions/),
+  with a front matter header (id, title, status, date, tags, supersedes,
+  superseded_by). Check them before proposing a design; don't reopen a
+  recorded decision unless asked. Use the `decisions` skill, which searches
+  with `python scripts/decisions.py` or `rg` and creates a new file per
+  decision (never append to an existing one).
 - **Dev setup and layout:** [docs/development.md](docs/development.md)
 
 ## Commands
@@ -45,7 +50,7 @@ Run lint and tests before every commit. CI also runs hassfest and HACS validatio
 - All user-facing text goes in `strings.json`, mirrored in `translations/en.json`.
 - Don't add empty stub modules or an empty `services.yaml`: hassfest validates
   them. Add files with the feature that needs them.
-- Keep scope to what the task asks; the spec's "Brainstorm" section is ideas,
+- Keep scope to what the task asks; [docs/ideas.md](docs/ideas.md) is ideas,
   not commitments.
 
 ## Conventions

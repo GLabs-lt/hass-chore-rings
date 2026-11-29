@@ -53,7 +53,7 @@ async def async_register_cards(hass: HomeAssistant) -> str | None:
 PANEL_URL = "chore-rings"
 PANEL_COMPONENT = "chore-rings-panel"
 PANEL_ICON = "mdi:broom"
-# Matches the to-do list's friendly name, which the spec fixes as "Chores".
+# Matches the to-do list's friendly name, which is fixed as "Chores".
 PANEL_TITLE = "Chores"
 
 

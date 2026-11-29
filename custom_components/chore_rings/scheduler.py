@@ -4,7 +4,7 @@ Pure functions, no Home Assistant state: date arithmetic in the household's
 time zone, next-due calculation for each chore type, and status/progress
 evaluation. The chore manager calls these and owns the results.
 
-Rules (docs/spec.md, "Chore types and scheduling"):
+Rules (docs/chores.md, "Units and time of day"):
 
 - Hour steps are absolute time. Day-or-longer steps are wall-clock steps in
   the local time zone, so they keep the start's time of day across DST.
