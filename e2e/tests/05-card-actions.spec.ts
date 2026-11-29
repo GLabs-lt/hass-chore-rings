@@ -1,15 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { getChores, getState } from "../support/ha";
-import { holdRing, ring } from "../support/ui";
+import { chore } from "../support/chores";
+import { getState } from "../support/ha";
+import { holdRing, ring, stableCentre } from "../support/ui";
 
 const DASHBOARD = "/chores-e2e/home";
-
-async function chore(name: string) {
-  const found = (await getChores()).find((c) => c.name === name);
-  if (!found) throw new Error(`No chore named ${name}`);
-  return found;
-}
 
 async function openDashboard(page: Page) {
   await page.goto(DASHBOARD);
@@ -80,9 +75,9 @@ test("swiping an agenda row left snoozes the chore", async ({ page }) => {
   await openDashboard(page);
   const agenda = page.locator("chore-rings-agenda-card");
   const row = agenda.locator(".row").filter({ hasText: "Refresh the pet water" });
-  const box = (await row.boundingBox())!;
-  const y = box.y + box.height / 2;
-  const x = box.x + box.width * 0.7;
+  const centre = await stableCentre(row);
+  const y = centre.y;
+  const x = centre.x + 40;
   await page.mouse.move(x, y);
   await page.mouse.down();
   for (let dx = 10; dx <= 150; dx += 10) await page.mouse.move(x - dx, y);

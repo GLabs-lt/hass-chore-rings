@@ -2,12 +2,29 @@
 
 import { expect, type Locator, type Page } from "@playwright/test";
 
+/**
+ * The centre of an element once it has stopped moving. Dashboards reflow
+ * while their cards load, so a point measured too early can miss the
+ * element by the time the pointer goes down.
+ */
+export async function stableCentre(locator: Locator): Promise<{ x: number; y: number }> {
+  await locator.scrollIntoViewIfNeeded();
+  let last = "";
+  for (let i = 0; i < 40; i++) {
+    const box = await locator.boundingBox();
+    if (!box) throw new Error("Element is not visible");
+    const key = JSON.stringify(box);
+    if (key === last) return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    last = key;
+    await locator.page().waitForTimeout(150);
+  }
+  throw new Error("Element kept moving");
+}
+
 /** Hold a ring long enough to complete it (the default hold time is 500 ms). */
 export async function holdRing(page: Page, ring: Locator, ms = 900): Promise<void> {
-  await ring.scrollIntoViewIfNeeded();
-  const box = await ring.boundingBox();
-  if (!box) throw new Error("Ring is not visible");
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  const { x, y } = await stableCentre(ring);
+  await page.mouse.move(x, y);
   await page.mouse.down();
   await page.waitForTimeout(ms);
   await page.mouse.up();
