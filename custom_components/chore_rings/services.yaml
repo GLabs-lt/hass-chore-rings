@@ -1,0 +1,262 @@
+complete:
+  fields:
+    chore_id: &chore_id
+      example: 4f1c2a9e0b7d4e1f9a3c5b6d7e8f9012
+      selector:
+        text:
+    entity_id: &entity_id
+      selector:
+        entity:
+          integration: chore_rings
+    completed_by:
+      selector:
+        entity:
+          domain: person
+    completed_at:
+      selector:
+        datetime:
+    note:
+      selector:
+        text:
+          multiline: true
+    source:
+      default: service
+      selector:
+        select:
+          translation_key: source
+          options:
+            - card
+            - notification
+            - voice
+            - nfc
+            - automation
+            - service
+            - todo
+            - button
+
+skip:
+  fields:
+    chore_id: *chore_id
+    entity_id: *entity_id
+
+snooze:
+  fields:
+    chore_id: *chore_id
+    entity_id: *entity_id
+    duration:
+      selector:
+        duration:
+          enable_day: true
+    until:
+      selector:
+        datetime:
+
+undo:
+  fields:
+    chore_id: *chore_id
+    entity_id: *entity_id
+
+reset:
+  fields:
+    chore_id: *chore_id
+    entity_id: *entity_id
+
+create_chore:
+  fields:
+    name:
+      required: true
+      example: Water the plants
+      selector:
+        text:
+    type: &type
+      default: interval
+      selector:
+        select:
+          translation_key: chore_type
+          options:
+            - interval
+            - end_date
+    start: &start
+      selector:
+        datetime:
+    due_after: &due_after
+      example: 3
+      selector:
+        number:
+          min: 1
+          max: 1000
+          mode: box
+    due_unit: &due_unit
+      example: day
+      selector:
+        select:
+          translation_key: unit
+          options:
+            - hour
+            - day
+            - week
+            - month
+            - year
+    repeats: &repeats
+      default: true
+      selector:
+        boolean:
+    repeat_from: &repeat_from
+      default: last_completion
+      selector:
+        select:
+          translation_key: repeat_from
+          options:
+            - last_completion
+            - fixed_interval
+    end: &end
+      selector:
+        datetime:
+    grace_period: &grace_period
+      selector:
+        duration:
+          enable_day: true
+    icon: &icon
+      selector:
+        icon:
+    emoji: &emoji
+      example: "🪴"
+      selector:
+        text:
+    area_id: &area_id
+      selector:
+        area:
+    labels: &labels
+      selector:
+        label:
+          multiple: true
+    priority: &priority
+      default: normal
+      selector:
+        select:
+          translation_key: priority
+          options:
+            - low
+            - normal
+            - high
+    effort: &effort
+      selector:
+        number:
+          min: 1
+          max: 1440
+          unit_of_measurement: min
+          mode: box
+    due_soon_at: &due_soon_at
+      selector:
+        number:
+          min: 1
+          max: 100
+          unit_of_measurement: "%"
+          mode: box
+    due_soon_before: &due_soon_before
+      selector:
+        duration:
+          enable_day: true
+    snooze_duration: &snooze_duration
+      selector:
+        duration:
+          enable_day: true
+    notes: &notes
+      selector:
+        text:
+          multiline: true
+    active: &active
+      default: true
+      selector:
+        boolean:
+    season_start: &season_start
+      selector:
+        number:
+          min: 1
+          max: 12
+          mode: box
+    season_end: &season_end
+      selector:
+        number:
+          min: 1
+          max: 12
+          mode: box
+
+update_chore:
+  fields:
+    chore_id: *chore_id
+    entity_id: *entity_id
+    name:
+      selector:
+        text:
+    type: *type
+    start: *start
+    due_after: *due_after
+    due_unit: *due_unit
+    repeats: *repeats
+    repeat_from: *repeat_from
+    end: *end
+    grace_period: *grace_period
+    icon: *icon
+    emoji: *emoji
+    area_id: *area_id
+    labels: *labels
+    priority: *priority
+    effort: *effort
+    due_soon_at: *due_soon_at
+    due_soon_before: *due_soon_before
+    snooze_duration: *snooze_duration
+    notes: *notes
+    active: *active
+    season_start: *season_start
+    season_end: *season_end
+
+delete_chore:
+  fields:
+    chore_id: *chore_id
+    entity_id: *entity_id
+
+pause:
+  fields:
+    chore_id: *chore_id
+    entity_id: *entity_id
+    until: &until
+      selector:
+        datetime:
+
+resume:
+  fields:
+    chore_id: *chore_id
+    entity_id: *entity_id
+
+pause_all:
+  fields:
+    until: *until
+
+resume_all:
+
+get_chores:
+  fields:
+    status:
+      selector:
+        select:
+          translation_key: status
+          multiple: true
+          options:
+            - scheduled
+            - on_track
+            - due_soon
+            - due
+            - overdue
+            - snoozed
+            - paused
+            - out_of_season
+            - done
+    area_id:
+      selector:
+        area:
+          multiple: true
+    label:
+      selector:
+        label:
+          multiple: true
