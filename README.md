@@ -12,6 +12,18 @@ people only when they ask for it.
 > engine, the dashboard cards, notifications and household features. See
 > [the spec](docs/spec.md) for the details.
 
+## Getting started
+
+1. Install through HACS and restart Home Assistant.
+2. Add the **Chore Rings** integration. It asks only for a household name and
+   whether to start with some common chores.
+3. Open **Chores** in the sidebar and press **Add chore**: give it a name,
+   pick an emoji, say how often it repeats, and you're done.
+4. Press and hold a ring to mark the chore done. Tap it for details.
+
+Ring colours, notifications and quiet hours all start with sensible defaults;
+change them under **Settings → Devices & services → Chore Rings → Configure**.
+
 ## Cards
 
 The cards are loaded automatically; add them from the dashboard's card picker
@@ -29,7 +41,7 @@ The cards are loaded automatically; add them from the dashboard's card picker
 The grid and agenda cards can also filter by person.
 
 **Tile card feature:** on a built-in tile card for a chore's status sensor,
-add the feature "Chore Rings: complete" for a mini ring and a Complete button
+add the feature "Chore Rings: complete" for a mini ring and a Mark done button
 (with Undo right after).
 
 **Chores panel:** the "Chores" sidebar entry lists every chore with search and
@@ -51,7 +63,7 @@ animations: full   # full | reduced | off (reduced is automatic when the OS asks
 
 ## Starter chores
 
-Setup ends with optional starter packs (Kitchen, Bathroom, Outdoor, Car,
+Setup offers optional starter packs (Kitchen, Bathroom, Outdoor, Car,
 Pets). Each pack's chores go to an area with the pack's name if you have one.
 Add packs later, or a list of your own chores, with `chore_rings.import_chores`:
 

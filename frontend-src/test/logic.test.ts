@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { undoThen } from "../src/actions";
-import { draftFrom as draftFromChore, draftToData } from "../src/form-data";
+import { ALL_EMOJI, suggestEmoji } from "../src/emoji";
+import { draftFrom as draftFromChore, draftToData, setRepeats } from "../src/form-data";
 import {
   agendaGroups,
   bucket,
@@ -254,4 +255,53 @@ test("skip or snooze from the mini menu stops when the undo fails", async () => 
   assert.deepEqual(calls, ["undo"]);
   assert.equal(await undoThen(step("undo", true), step("skip", true)), true);
   assert.deepEqual(calls, ["undo", "undo", "skip"]);
+});
+
+test("emoji guess matches whole words and prefers the longest", () => {
+  assert.equal(suggestEmoji("Vacuum the hallway"), "🧹");
+  assert.equal(suggestEmoji("Water the plants"), "🌱");
+  assert.equal(suggestEmoji("Drink water"), "💧");
+  assert.equal(suggestEmoji("Buy toilet paper"), "🧻");
+  assert.equal(suggestEmoji("Clean toilet"), "🚽");
+  assert.equal(suggestEmoji("Take out the bins"), "🗑️");
+  // "carpet" is neither a car nor a pet, and "toilet" holds no oil.
+  assert.equal(suggestEmoji("Carpet"), null);
+  assert.equal(suggestEmoji(""), null);
+  assert.equal(new Set(ALL_EMOJI).size, ALL_EMOJI.length);
+});
+
+test("a new chore repeats weekly by default", () => {
+  const data = draftToData({ ...draftFromChore(), name: "Bins" });
+  assert.equal(data.type, "interval");
+  assert.equal(data.repeats, true);
+  assert.equal(data.due_after, 1);
+  assert.equal(data.due_unit, "week");
+});
+
+test("turning Repeats off makes a one-time chore due in a week", () => {
+  const now = new Date(2026, 10, 29, 15, 30).getTime();
+  const draft = setRepeats({ ...draftFromChore(), name: "Renew passport" }, false, undefined, now);
+  assert.equal(draft.type, "end_date");
+  assert.equal(draft.end, "2026-12-06T09:00");
+  const data = draftToData(draft);
+  assert.equal(data.type, "end_date");
+  assert.equal("repeats" in data, false);
+  // Back on: an interval chore again, keeping the date in case it's toggled back.
+  const back = setRepeats(draft, true);
+  assert.equal(back.type, "interval");
+  assert.equal(back.repeats, true);
+  assert.equal(setRepeats(back, false, undefined, now).end, "2026-12-06T09:00");
+});
+
+test("an interval chore that didn't repeat keeps its due-after when edited", () => {
+  const original = chore({ repeats: false });
+  const draft = draftFromChore(original);
+  assert.equal(draft.repeats, false);
+  const toggled = setRepeats(setRepeats(draft, true, original), false, original);
+  assert.equal(toggled.type, "interval");
+  assert.deepEqual(draftToData(toggled, original), {});
+});
+
+test("an end-date chore shows Repeats off", () => {
+  assert.equal(draftFromChore(chore({ type: "end_date", repeats: true, end: iso(T0 + DAY) })).repeats, false);
 });

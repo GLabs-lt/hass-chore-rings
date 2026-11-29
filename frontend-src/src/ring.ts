@@ -47,6 +47,8 @@ export class ChoreRingsRing extends LitElement {
   @property() icon: string | null = null;
   @property() badge: string | null = null;
   @property() label = "";
+  /** Tooltip, e.g. how to complete the chore. */
+  @property() hint = "";
   @property({ type: Number }) size = 96;
   @property() animations: AnimationMode = "full";
   /** Stagger index: the first draw starts index * 40 ms late. */
@@ -202,6 +204,7 @@ export class ChoreRingsRing extends LitElement {
         role=${this.tappable ? "button" : "img"}
         tabindex=${this.tappable ? 0 : -1}
         aria-label=${this.label}
+        title=${this.hint || this.label}
         @pointerdown=${this._down}
         @pointermove=${this._move}
         @pointerup=${this._up}

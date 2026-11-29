@@ -1,10 +1,9 @@
 """Config and options flow for Chore Rings.
 
-Setup asks for the household name and default due time, the ring thresholds
-and default grace period, then quiet hours, default notification targets and
-the digest. A last step offers starter chore packs. The options flow changes any of
-these later (except the packs, which the import_chores action adds) and
-toggles minimal-entities mode.
+Setup is one step: the household name and optional starter chore packs.
+Everything else starts from sensible defaults. The options flow opens a menu
+with three short forms: household (name, default due time, fewer entities),
+rings (when they turn amber and overdue) and notifications.
 """
 
 from __future__ import annotations
@@ -178,14 +177,32 @@ def with_cleared(schema: vol.Schema, user_input: dict[str, Any]) -> dict[str, An
     return out
 
 
+def setup_schema() -> vol.Schema:
+    """Return the schema for the single setup step."""
+    return vol.Schema(
+        {
+            vol.Required(CONF_HOUSEHOLD_NAME, default=DEFAULT_HOUSEHOLD_NAME): str,
+            **STARTER_SCHEMA.schema,
+        }
+    )
+
+
+def household_options_schema(defaults: dict[str, Any]) -> vol.Schema:
+    """Return the schema for the household options."""
+    return household_schema(defaults).extend(
+        {
+            vol.Required(
+                CONF_MINIMAL_ENTITIES,
+                default=defaults.get(CONF_MINIMAL_ENTITIES, False),
+            ): selector.BooleanSelector()
+        }
+    )
+
+
 class ChoreRingsConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the config flow for Chore Rings."""
 
     VERSION = 1
-
-    def __init__(self) -> None:
-        """Start a flow."""
-        self._data: dict[str, Any] = {}
 
     @staticmethod
     @callback
@@ -196,62 +213,55 @@ class ChoreRingsConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Household name and default due time."""
+        """Household name and optional starter packs; the rest uses defaults."""
         if user_input is not None:
-            self._data.update(user_input)
-            return await self.async_step_thresholds()
-        return self.async_show_form(step_id="user", data_schema=household_schema({}))
-
-    async def async_step_thresholds(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Ring thresholds and the default grace period."""
-        if user_input is not None:
-            self._data.update(with_cleared(thresholds_schema({}), user_input))
-            return await self.async_step_notifications()
-        return self.async_show_form(
-            step_id="thresholds", data_schema=thresholds_schema({})
-        )
-
-    async def async_step_notifications(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Quiet hours, default notification targets and the digest."""
-        if user_input is not None:
-            self._data.update(with_cleared(notifications_schema({}), user_input))
-            return await self.async_step_starter()
-        return self.async_show_form(
-            step_id="notifications", data_schema=notifications_schema({})
-        )
-
-    async def async_step_starter(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
-        """Offer starter chore packs, created on first setup."""
-        if user_input is not None:
-            self._data.update(user_input)
-            return self.async_create_entry(title=NAME, data=self._data)
-        return self.async_show_form(step_id="starter", data_schema=STARTER_SCHEMA)
+            return self.async_create_entry(title=NAME, data=user_input)
+        return self.async_show_form(step_id="user", data_schema=setup_schema())
 
 
 class ChoreRingsOptionsFlow(OptionsFlow):
-    """Change global settings after setup."""
+    """Change global settings after setup, one short form per topic."""
+
+    @property
+    def _current(self) -> dict[str, Any]:
+        return {**self.config_entry.data, **self.config_entry.options}
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show every global setting on one form."""
-        current = {**self.config_entry.data, **self.config_entry.options}
-        schema = household_schema(current).extend(thresholds_schema(current).schema)
-        schema = schema.extend(notifications_schema(current).schema)
-        schema = schema.extend(
-            {
-                vol.Required(
-                    CONF_MINIMAL_ENTITIES,
-                    default=current.get(CONF_MINIMAL_ENTITIES, False),
-                ): selector.BooleanSelector()
-            }
+        """Ask which settings to change."""
+        return self.async_show_menu(
+            step_id="init", menu_options=["household", "rings", "notifications"]
         )
+
+    async def _save(
+        self, step_id: str, schema: vol.Schema, user_input: dict[str, Any] | None
+    ) -> ConfigFlowResult:
+        """Show one form, or save its fields on top of the other options."""
         if user_input is not None:
-            return self.async_create_entry(data=with_cleared(schema, user_input))
-        return self.async_show_form(step_id="init", data_schema=schema)
+            return self.async_create_entry(
+                data={**self.config_entry.options, **with_cleared(schema, user_input)}
+            )
+        return self.async_show_form(step_id=step_id, data_schema=schema)
+
+    async def async_step_household(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Household name, default due time and fewer entities."""
+        return await self._save(
+            "household", household_options_schema(self._current), user_input
+        )
+
+    async def async_step_rings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """When rings turn amber, and the default grace period."""
+        return await self._save("rings", thresholds_schema(self._current), user_input)
+
+    async def async_step_notifications(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Quiet hours, who gets notified, and the digest."""
+        return await self._save(
+            "notifications", notifications_schema(self._current), user_input
+        )

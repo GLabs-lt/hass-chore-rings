@@ -29,7 +29,7 @@ export function draftFrom(chore?: Chore): Draft {
     type: chore?.type ?? "interval",
     due_after: chore?.due_after ?? 1,
     due_unit: chore?.due_unit ?? "week",
-    repeats: chore?.repeats ?? true,
+    repeats: chore ? chore.type === "interval" && chore.repeats : true,
     repeat_from: chore?.repeat_from ?? "last_completion",
     start: chore ? toLocalInput(chore.start) : "",
     end: chore ? toLocalInput(chore.end) : "",
@@ -87,4 +87,17 @@ export function draftToData(draft: Draft, original?: Chore): Record<string, unkn
     if (JSON.stringify(data[key]) === JSON.stringify(before[key])) delete data[key];
   }
   return data;
+}
+
+/**
+ * Turn "Repeats" on or off. A repeating chore is an interval chore. A chore
+ * that doesn't repeat becomes a one-time chore with a due date, except an
+ * existing interval chore that already didn't repeat, which keeps its
+ * "due after" so editing it changes nothing unexpected.
+ */
+export function setRepeats(draft: Draft, repeats: boolean, original?: Chore, now = Date.now()): Draft {
+  if (repeats) return { ...draft, type: "interval", repeats: true };
+  if (original?.type === "interval" && !original.repeats) return { ...draft, type: "interval", repeats: false };
+  const end = draft.end || toLocalInput(new Date(now + 7 * 86400_000).toISOString()).replace(/T\d\d:\d\d$/, "T09:00");
+  return { ...draft, type: "end_date", repeats: false, end };
 }

@@ -48,58 +48,77 @@ abstract class ChoreRingsEditorBase extends LitElement {
       .sort((a, b) => a.label.localeCompare(b.label));
   }
 
-  protected commonDisplay(): Schema {
+  /** Rarely changed look-and-feel options, folded away under one heading. */
+  protected appearance(extra: Schema = []): Schema {
     const l = (key: string) => t(this.uiLang, key);
     return [
       {
-        name: "animations",
-        selector: {
-          select: {
-            mode: "dropdown",
-            options: (["full", "reduced", "off"] as const).map((v) => ({ value: v, label: l(`editor.animations_${v}`) })),
-          },
-        },
-      },
-      {
-        type: "grid",
-        name: "",
+        type: "expandable",
+        name: "appearance",
+        title: l("editor.appearance"),
+        flatten: true,
         schema: [
-          { name: "hold_time", selector: { number: { min: 200, max: 3000, step: 100, mode: "box", unit_of_measurement: "ms" } } },
-          { name: "overdue_pulse", selector: { boolean: {} } },
+          ...extra,
+          {
+            name: "animations",
+            selector: {
+              select: {
+                mode: "dropdown",
+                options: (["full", "reduced", "off"] as const).map((v) => ({ value: v, label: l(`editor.animations_${v}`) })),
+              },
+            },
+          },
+          {
+            type: "grid",
+            name: "",
+            schema: [
+              { name: "hold_time", selector: { number: { min: 200, max: 3000, step: 100, mode: "box", unit_of_measurement: "ms" } } },
+              { name: "overdue_pulse", selector: { boolean: {} } },
+            ],
+          },
         ],
       },
     ];
   }
 
+  /** The common filters up front; the finer ones folded away. */
   protected filters(): Schema {
     const l = (key: string) => t(this.uiLang, key);
     return [
       { name: "chores", selector: { select: { multiple: true, mode: "dropdown", options: this.choreOptions() } } },
       { name: "area", selector: { area: { multiple: true } } },
-      { name: "label", selector: { label: { multiple: true } } },
       { name: "person", selector: { entity: { domain: "person", multiple: true } } },
+      { name: "hide_on_track", selector: { boolean: {} } },
       {
-        name: "status",
-        selector: {
-          select: { multiple: true, mode: "dropdown", options: STATUSES.map((s) => ({ value: s, label: l(`status.${s}`) })) },
-        },
-      },
-      {
-        type: "grid",
-        name: "",
+        type: "expandable",
+        name: "more_filters",
+        title: l("editor.more_filters"),
+        flatten: true,
         schema: [
+          { name: "label", selector: { label: { multiple: true } } },
           {
-            name: "sort",
+            name: "status",
             selector: {
-              select: {
-                mode: "dropdown",
-                options: ["urgency", "name", "next_due"].map((v) => ({ value: v, label: l(`editor.sort_${v}`) })),
-              },
+              select: { multiple: true, mode: "dropdown", options: STATUSES.map((s) => ({ value: s, label: l(`status.${s}`) })) },
             },
           },
-          { name: "max_items", selector: { number: { min: 1, max: 100, mode: "box" } } },
-          { name: "hide_on_track", selector: { boolean: {} } },
-          { name: "show_scheduled", selector: { boolean: {} } },
+          {
+            type: "grid",
+            name: "",
+            schema: [
+              {
+                name: "sort",
+                selector: {
+                  select: {
+                    mode: "dropdown",
+                    options: ["urgency", "name", "next_due"].map((v) => ({ value: v, label: l(`editor.sort_${v}`) })),
+                  },
+                },
+              },
+              { name: "max_items", selector: { number: { min: 1, max: 100, mode: "box" } } },
+              { name: "show_scheduled", selector: { boolean: {} } },
+            ],
+          },
         ],
       },
     ];
@@ -135,15 +154,16 @@ export class ChoreRingsCardEditor extends ChoreRingsEditorBase {
     return [
       { name: "chore_id", required: true, selector: { select: { mode: "dropdown", options: this.choreOptions() } } },
       { name: "title", selector: { text: {} } },
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "ring_size", selector: { number: { min: 60, max: 300, mode: "box", unit_of_measurement: "px" } } },
-          { name: "show_labels", selector: { boolean: {} } },
-        ],
-      },
-      ...this.commonDisplay(),
+      ...this.appearance([
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            { name: "ring_size", selector: { number: { min: 60, max: 300, mode: "box", unit_of_measurement: "px" } } },
+            { name: "show_labels", selector: { boolean: {} } },
+          ],
+        },
+      ]),
     ];
   }
 }
@@ -154,18 +174,19 @@ export class ChoreRingsGridCardEditor extends ChoreRingsEditorBase {
     return [
       { name: "title", selector: { text: {} } },
       ...this.filters(),
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "ring_size", selector: { number: { min: 32, max: 200, mode: "box", unit_of_measurement: "px" } } },
-          { name: "group_by_area", selector: { boolean: {} } },
-          { name: "show_labels", selector: { boolean: {} } },
-          { name: "compact", selector: { boolean: {} } },
-          { name: "show_add", selector: { boolean: {} } },
-        ],
-      },
-      ...this.commonDisplay(),
+      ...this.appearance([
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            { name: "ring_size", selector: { number: { min: 32, max: 200, mode: "box", unit_of_measurement: "px" } } },
+            { name: "group_by_area", selector: { boolean: {} } },
+            { name: "show_labels", selector: { boolean: {} } },
+            { name: "compact", selector: { boolean: {} } },
+            { name: "show_add", selector: { boolean: {} } },
+          ],
+        },
+      ]),
     ];
   }
 }
@@ -176,16 +197,17 @@ export class ChoreRingsAgendaCardEditor extends ChoreRingsEditorBase {
     return [
       { name: "title", selector: { text: {} } },
       ...this.filters(),
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "ring_size", selector: { number: { min: 24, max: 96, mode: "box", unit_of_measurement: "px" } } },
-          { name: "compact", selector: { boolean: {} } },
-          { name: "show_add", selector: { boolean: {} } },
-        ],
-      },
-      ...this.commonDisplay(),
+      ...this.appearance([
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            { name: "ring_size", selector: { number: { min: 24, max: 96, mode: "box", unit_of_measurement: "px" } } },
+            { name: "compact", selector: { boolean: {} } },
+            { name: "show_add", selector: { boolean: {} } },
+          ],
+        },
+      ]),
     ];
   }
 }
@@ -196,16 +218,17 @@ export class ChoreRingsPersonCardEditor extends ChoreRingsEditorBase {
     return [
       { name: "person_entity", required: true, selector: { entity: { domain: "person" } } },
       { name: "title", selector: { text: {} } },
-      {
-        type: "grid",
-        name: "",
-        schema: [
-          { name: "ring_size", selector: { number: { min: 24, max: 96, mode: "box", unit_of_measurement: "px" } } },
-          { name: "hide_on_track", selector: { boolean: {} } },
-          { name: "max_items", selector: { number: { min: 1, max: 100, mode: "box" } } },
-        ],
-      },
-      ...this.commonDisplay(),
+      { name: "hide_on_track", selector: { boolean: {} } },
+      ...this.appearance([
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            { name: "ring_size", selector: { number: { min: 24, max: 96, mode: "box", unit_of_measurement: "px" } } },
+            { name: "max_items", selector: { number: { min: 1, max: 100, mode: "box" } } },
+          ],
+        },
+      ]),
     ];
   }
 }
@@ -215,8 +238,9 @@ export class ChoreRingsSummaryCardEditor extends ChoreRingsEditorBase {
   protected schema(): Schema {
     return [
       { name: "title", selector: { text: {} } },
-      { name: "ring_size", selector: { number: { min: 40, max: 160, mode: "box", unit_of_measurement: "px" } } },
-      ...this.commonDisplay(),
+      ...this.appearance([
+        { name: "ring_size", selector: { number: { min: 40, max: 160, mode: "box", unit_of_measurement: "px" } } },
+      ]),
     ];
   }
 }

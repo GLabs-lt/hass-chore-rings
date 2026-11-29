@@ -10,9 +10,6 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.chore_rings.const import (
     CONF_DEFAULT_DUE_TIME,
-    CONF_DEFAULT_TARGETS,
-    CONF_DIGEST_SPEAKERS,
-    CONF_DIGEST_TARGETS,
     CONF_DIGEST_TIME,
     CONF_DUE_SOON_AT,
     CONF_DUE_SOON_BEFORE,
@@ -20,52 +17,25 @@ from custom_components.chore_rings.const import (
     CONF_HOME_ONLY,
     CONF_HOUSEHOLD_NAME,
     CONF_MINIMAL_ENTITIES,
-    CONF_QUIET_END,
-    CONF_QUIET_START,
     CONF_STARTER_PACKS,
-    CONF_TTS_ENGINE,
     CONF_WEEKLY_SUMMARY,
     DOMAIN,
 )
 
 
 async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
+    """Setup is a single step: the household name and optional starter packs."""
     result = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "user"
 
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_HOUSEHOLD_NAME: "Our flat", CONF_DEFAULT_DUE_TIME: "08:30:00"},
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "thresholds"
-
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {CONF_DUE_SOON_AT: 75, CONF_DUE_SOON_BEFORE: {"days": 2}},
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "notifications"
-
-    result = await hass.config_entries.flow.async_configure(
-        result["flow_id"],
-        {
-            CONF_QUIET_START: "23:00:00",
-            CONF_QUIET_END: "06:30:00",
-            CONF_HOME_ONLY: False,
-            CONF_WEEKLY_SUMMARY: True,
-        },
-    )
-    assert result["type"] is FlowResultType.FORM
-    assert result["step_id"] == "starter"
-
     area_registry.async_get(hass).async_create("Kitchen")
     with patch.object(hass.config_entries, "async_reload") as reload:
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], {CONF_STARTER_PACKS: ["kitchen", "pets"]}
+            result["flow_id"],
+            {CONF_HOUSEHOLD_NAME: "Our flat", CONF_STARTER_PACKS: ["kitchen", "pets"]},
         )
         await hass.async_block_till_done()
     # Dropping the packs from the entry must not reload what was just set up.
@@ -74,19 +44,6 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
     assert result["title"] == "Chore Rings"
     assert result["data"] == {
         CONF_HOUSEHOLD_NAME: "Our flat",
-        CONF_DEFAULT_DUE_TIME: "08:30:00",
-        CONF_DUE_SOON_AT: 75,
-        CONF_DUE_SOON_BEFORE: {"days": 2},
-        CONF_GRACE_PERIOD: None,
-        CONF_QUIET_START: "23:00:00",
-        CONF_QUIET_END: "06:30:00",
-        CONF_DEFAULT_TARGETS: None,
-        CONF_HOME_ONLY: False,
-        CONF_DIGEST_TIME: None,
-        CONF_DIGEST_TARGETS: None,
-        CONF_DIGEST_SPEAKERS: None,
-        CONF_TTS_ENGINE: None,
-        CONF_WEEKLY_SUMMARY: True,
         CONF_STARTER_PACKS: ["kitchen", "pets"],
     }
     # The packs are created once on setup, then dropped from the entry.
@@ -100,6 +57,25 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
     assert names["Descale the kettle"].area_id == kitchen.id
     assert names["Clean the litter box"].area_id is None
     assert names["Clean the litter box"].due_every == 1
+    # Everything not asked for starts from the defaults.
+    settings = manager.settings
+    assert settings.default_due_time.hour == 9
+    assert settings.thresholds.due_soon_at is not None
+    assert settings.quiet_start is not None
+    assert settings.default_targets == []
+
+
+async def test_user_flow_without_packs(hass: HomeAssistant) -> None:
+    """Only the household name is needed."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_HOUSEHOLD_NAME: "Home"}
+    )
+    await hass.async_block_till_done()
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["result"].runtime_data.chore_ids == []
 
 
 async def test_single_instance_only(hass: HomeAssistant) -> None:
@@ -124,17 +100,45 @@ async def test_setup_and_unload(hass: HomeAssistant) -> None:
     assert entry.state is config_entries.ConfigEntryState.NOT_LOADED
 
 
-async def test_options_flow(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+async def _options_step(hass: HomeAssistant, entry: MockConfigEntry, step: str):
+    """Open the options menu and pick one of its forms."""
     result = await hass.config_entries.options.async_init(entry.entry_id)
+    assert result["type"] is FlowResultType.MENU
+    assert result["menu_options"] == ["household", "rings", "notifications"]
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {"next_step_id": step}
+    )
     assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == step
+    return result
+
+
+async def test_options_flow(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    """Each options form saves its own fields and keeps the others."""
+    result = await _options_step(hass, entry, "household")
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
             CONF_HOUSEHOLD_NAME: "Home",
             CONF_DEFAULT_DUE_TIME: "10:00:00",
-            CONF_DUE_SOON_AT: 90,
-            CONF_GRACE_PERIOD: {"hours": 12},
             CONF_MINIMAL_ENTITIES: True,
+        },
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    result = await _options_step(hass, entry, "rings")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {CONF_DUE_SOON_AT: 90, CONF_GRACE_PERIOD: {"hours": 12}},
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+
+    result = await _options_step(hass, entry, "notifications")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {
             CONF_HOME_ONLY: False,
             CONF_WEEKLY_SUMMARY: False,
             CONF_DIGEST_TIME: "08:00:00",
@@ -142,30 +146,14 @@ async def test_options_flow(hass: HomeAssistant, entry: MockConfigEntry) -> None
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
+
     manager = entry.runtime_data
     assert manager.settings.minimal_entities
+    assert manager.settings.default_due_time.hour == 10
     assert manager.settings.thresholds.due_soon_at == 90
     assert manager.settings.default_grace_period.total_seconds() == 12 * 3600
     assert manager.settings.digest_time.hour == 8
-
-
-async def test_setup_can_turn_quiet_hours_off(hass: HomeAssistant) -> None:
-    """Clearing the pre-filled quiet hours turns them off instead of the default."""
-    result = await hass.config_entries.flow.async_init(
-        DOMAIN, context={"source": config_entries.SOURCE_USER}
-    )
-    for step in (
-        {CONF_HOUSEHOLD_NAME: "Home", CONF_DEFAULT_DUE_TIME: "09:00:00"},
-        {CONF_DUE_SOON_AT: 80},
-        {CONF_HOME_ONLY: False, CONF_WEEKLY_SUMMARY: False},
-        {},
-    ):
-        result = await hass.config_entries.flow.async_configure(result["flow_id"], step)
-    await hass.async_block_till_done()
-    assert result["type"] is FlowResultType.CREATE_ENTRY
-    settings = result["result"].runtime_data.settings
-    assert settings.quiet_start is None
-    assert settings.quiet_end is None
+    assert entry.options[CONF_HOUSEHOLD_NAME] == "Home"
 
 
 async def test_options_flow_clears_settings(
@@ -183,16 +171,24 @@ async def test_options_flow_clears_settings(
     )
     await hass.async_block_till_done()
     assert entry.runtime_data.settings.digest_time is not None
-    result = await hass.config_entries.options.async_init(entry.entry_id)
+
+    result = await _options_step(hass, entry, "rings")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_DUE_SOON_AT: 80}
+    )
+    await hass.async_block_till_done()
+    result = await _options_step(hass, entry, "notifications")
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"], {CONF_HOME_ONLY: False, CONF_WEEKLY_SUMMARY: False}
+    )
+    await hass.async_block_till_done()
+    result = await _options_step(hass, entry, "household")
     result = await hass.config_entries.options.async_configure(
         result["flow_id"],
         {
             CONF_HOUSEHOLD_NAME: "Cabin",
             CONF_DEFAULT_DUE_TIME: "09:00:00",
-            CONF_DUE_SOON_AT: 80,
             CONF_MINIMAL_ENTITIES: False,
-            CONF_HOME_ONLY: False,
-            CONF_WEEKLY_SUMMARY: False,
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -201,7 +197,9 @@ async def test_options_flow_clears_settings(
     assert settings.digest_time is None
     assert settings.thresholds.due_soon_before is None
     assert settings.default_grace_period.total_seconds() == 0
+    # Clearing the pre-filled quiet hours turns them off instead of the default.
     assert settings.quiet_start is None
+    assert settings.quiet_end is None
     # The household name from the options names the device's model.
     device = next(
         iter(dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id))

@@ -54,61 +54,14 @@
     "step": {
       "user": {
         "title": "Set up Chore Rings",
-        "description": "Track household chores as progress rings.",
+        "description": "Keep track of how long it's been since each chore was done. You can add chores from the Chores panel in the sidebar, and change any setting later under Configure.",
         "data": {
           "household_name": "Household name",
-          "default_due_time": "Default due time"
+          "starter_packs": "Start with some common chores"
         },
         "data_description": {
           "household_name": "Shown on the Chore Rings device.",
-          "default_due_time": "Time of day used for chores given a date without a time."
-        }
-      },
-      "thresholds": {
-        "title": "Ring thresholds",
-        "description": "When rings turn amber, and how long after due a chore turns overdue.",
-        "data": {
-          "due_soon_at": "Due soon at",
-          "due_soon_before": "Due soon before",
-          "grace_period": "Default grace period"
-        },
-        "data_description": {
-          "due_soon_at": "Share of the interval after which a ring turns due soon.",
-          "due_soon_before": "Optional lead time before due. Whichever threshold comes first wins.",
-          "grace_period": "Time after due before a new chore counts as overdue. Each chore can change it."
-        }
-      },
-      "starter": {
-        "title": "Starter chores",
-        "description": "Optionally start with common chores. Each pack's chores go to an area with the pack's name, if you have one. You can change or delete them later, and add packs with the Import chores action.",
-        "data": {
-          "starter_packs": "Starter packs"
-        }
-      },
-      "notifications": {
-        "title": "Notifications",
-        "description": "Notifications are off until you turn them on for a chore. These are the household-wide settings.",
-        "data": {
-          "quiet_start": "Quiet hours start",
-          "quiet_end": "Quiet hours end",
-          "default_targets": "Default targets",
-          "home_only": "Only notify people who are home",
-          "digest_time": "Daily digest time",
-          "digest_targets": "Digest targets",
-          "weekly_summary": "Weekly summary",
-          "digest_speakers": "Read the digest aloud on",
-          "tts_engine": "Text-to-speech engine"
-        },
-        "data_description": {
-          "quiet_start": "Notifications wait until quiet hours end, except for high-priority chores. Set start and end to the same time to turn quiet hours off.",
-          "quiet_end": "When held notifications go out.",
-          "default_targets": "People or notify entities for chores without their own targets. People get notifications on their Companion app devices. Without targets, a persistent notification is shown in Home Assistant.",
-          "home_only": "Send to people only while they are home; if nobody is home, wait until someone arrives.",
-          "digest_time": "Optional. Sends a summary of overdue and today's chores at this time.",
-          "digest_targets": "Who gets the digest and weekly summary. Defaults to the default targets.",
-          "weekly_summary": "On Sunday at 18:00: completions per person and what slipped.",
-          "digest_speakers": "Optional. Media players or voice assistants that read the daily digest aloud at the digest time.",
-          "tts_engine": "Used for media players. Defaults to the first text-to-speech engine."
+          "starter_packs": "Optional. Each pack's chores go to the area with the same name, if you have one. You can change or delete them later."
         }
       }
     },
@@ -120,39 +73,63 @@
     "step": {
       "init": {
         "title": "Chore Rings settings",
+        "menu_options": {
+          "household": "Household",
+          "rings": "Ring colours",
+          "notifications": "Notifications"
+        }
+      },
+      "household": {
+        "title": "Household",
         "data": {
           "household_name": "Household name",
           "default_due_time": "Default due time",
-          "due_soon_at": "Due soon at",
-          "due_soon_before": "Due soon before",
-          "grace_period": "Default grace period",
-          "quiet_start": "Quiet hours start",
-          "quiet_end": "Quiet hours end",
-          "default_targets": "Default targets",
-          "home_only": "Only notify people who are home",
-          "digest_time": "Daily digest time",
-          "digest_targets": "Digest targets",
-          "weekly_summary": "Weekly summary",
-          "digest_speakers": "Read the digest aloud on",
-          "tts_engine": "Text-to-speech engine",
-          "minimal_entities": "Minimal entities"
+          "minimal_entities": "Fewer entities"
         },
         "data_description": {
           "household_name": "Shown on the Chore Rings device.",
-          "default_due_time": "Time of day used for chores given a date without a time.",
-          "due_soon_at": "Share of the interval after which a ring turns due soon.",
-          "due_soon_before": "Optional lead time before due. Whichever threshold comes first wins.",
-          "grace_period": "Time after due before a new chore counts as overdue. Each chore can change it.",
+          "default_due_time": "Used when a chore is due on a date without a time.",
+          "minimal_entities": "Only create a status sensor for each chore. Its buttons, switches and other sensors are removed; the actions still work."
+        }
+      },
+      "rings": {
+        "title": "Ring colours",
+        "description": "When rings turn amber, and when they turn red.",
+        "data": {
+          "due_soon_at": "Turn amber at",
+          "due_soon_before": "Or this long before due",
+          "grace_period": "Extra time before overdue"
+        },
+        "data_description": {
+          "due_soon_at": "How far along a ring is when it turns amber. For a weekly chore, 80% is about 5½ days after it was done.",
+          "due_soon_before": "Optional. A ring also turns amber this long before it's due, whichever comes first.",
+          "grace_period": "How long after it's due a chore turns red. Each chore can set its own."
+        }
+      },
+      "notifications": {
+        "title": "Notifications",
+        "description": "Notifications are off until you turn them on for a chore. These settings apply to every chore.",
+        "data": {
+          "quiet_start": "Quiet hours start",
+          "quiet_end": "Quiet hours end",
+          "default_targets": "Who gets notified",
+          "home_only": "Only notify people who are home",
+          "digest_time": "Daily digest time",
+          "digest_targets": "Who gets the digest",
+          "weekly_summary": "Weekly summary",
+          "digest_speakers": "Read the digest aloud on",
+          "tts_engine": "Text-to-speech engine"
+        },
+        "data_description": {
           "quiet_start": "Notifications wait until quiet hours end, except for high-priority chores. Set start and end to the same time to turn quiet hours off.",
           "quiet_end": "When held notifications go out.",
-          "default_targets": "People or notify entities for chores without their own targets. People get notifications on their Companion app devices. Without targets, a persistent notification is shown in Home Assistant.",
+          "default_targets": "People or notify entities, for chores that don't name their own. People get notifications in the Companion app. Leave empty to show a notification in Home Assistant instead.",
           "home_only": "Send to people only while they are home; if nobody is home, wait until someone arrives.",
           "digest_time": "Optional. Sends a summary of overdue and today's chores at this time.",
-          "digest_targets": "Who gets the digest and weekly summary. Defaults to the default targets.",
+          "digest_targets": "Also used for the weekly summary. Leave empty to use the people above.",
           "weekly_summary": "On Sunday at 18:00: completions per person and what slipped.",
           "digest_speakers": "Optional. Media players or voice assistants that read the daily digest aloud at the digest time.",
-          "tts_engine": "Used for media players. Defaults to the first text-to-speech engine.",
-          "minimal_entities": "Create only the status sensor per chore. Buttons, switches, progress, next due and overdue entities are removed; actions still work."
+          "tts_engine": "Used for media players. Defaults to the first text-to-speech engine."
         }
       }
     }

@@ -99,7 +99,7 @@ export class ChoreRingsAgendaCard extends ChoreCardBase {
                 ${groups[group].map((chore) => this._row(chore, size, index++))}
               </section>`,
             )
-          : html`<div class="empty">${this.config.hide_on_track ? this.l("info.all_done") : this.l("info.no_chores")}</div>`}
+          : this.renderEmpty()}
       </div>
       ${this.renderDialog()}
     </ha-card>`;
