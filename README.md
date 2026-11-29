@@ -8,9 +8,9 @@ A Home Assistant custom integration that tracks household chores as
 "time since last done" progress rings, flags what is overdue, and notifies
 people only when they ask for it.
 
-> **Status: early development.** The core engine, the dashboard cards and
-> notifications work. Household features are in progress. See
-> [the spec](docs/spec.md) for what is planned.
+> **Status: early development.** All four roadmap phases are in: the core
+> engine, the dashboard cards, notifications and household features. See
+> [the spec](docs/spec.md) for the details.
 
 ## Cards
 
@@ -22,6 +22,11 @@ The cards are loaded automatically; add them from the dashboard's card picker
 | `custom:chore-rings-card` | One chore: big ring, next due, who did it last |
 | `custom:chore-rings-grid-card` | Rings for a filter (area, label, status, chores), grouped by area |
 | `custom:chore-rings-agenda-card` | Overdue / Today / This week / Later list with small rings |
+| `custom:chore-rings-person-card` | One person's chores, on-time streak and completions this week |
+| `custom:chore-rings-summary-card` | Household score with overdue / due today / due soon chips that open the chores behind them |
+| `custom:chore-rings-history-card` | Timeline of recent completions: who did what, and when |
+
+The grid and agenda cards can also filter by person.
 
 **Hold** a ring to complete the chore; a menu then offers Undo, Snooze, Skip
 and Details. **Tap** a ring for details: history, notes, snooze, skip, pause,
@@ -88,16 +93,37 @@ quiet hours (messages wait until they end; high-priority chores still come
 through as time-sensitive), default targets, "only when home", a daily digest
 time and a Sunday-evening weekly summary.
 
-## Planned features
+## Household
 
-- Interval chores (every N hours/days/weeks/months/years, from last completion
-  or on a fixed schedule) and one-time End date chores.
-- Progress rings that turn amber when due soon and red when overdue.
-- Entities per chore (status, progress, next due, overdue, complete/snooze
-  buttons), a shared **Chores** to-do list and a calendar.
-- Lovelace cards (`chore-rings-*`) with long-press to complete and Undo.
-- Actions and events for automations, voice and NFC tags.
-- Completion history in Home Assistant long-term statistics. All data stays local.
+Give a chore **assignees** (people) and a **rotation**:
+
+```yaml
+action: chore_rings.update_chore
+data:
+  entity_id: sensor.bins_status
+  assignees: [person.anna, person.ben]
+  rotation: round_robin   # none | round_robin | least_recent
+```
+
+- **None:** every assignee is responsible. **Round robin:** after a completion
+  it is the next person's turn (counting from whoever did it). **Least
+  recent:** whoever did it longest ago is next.
+- `chore_rings.reassign` hands the current turn to someone else.
+- `sensor.<person>_chores_due` counts each person's due and overdue chores,
+  with their streak and completions this week as attributes.
+- Notifications go to the assignee when a chore has no targets of its own;
+  `assignee` can also be listed as a target and follows the rotation.
+- `calendar.chore_rings` shows upcoming due dates (assuming each chore is done
+  on time) in the Calendar panel and calendar cards.
+- Completion history is written to long-term statistics
+  (`chore_rings:<chore_id>_completions`, `_days_between`, `_overdue_days`,
+  `_on_time_rate` and `_completions_by_<person>`) for the Statistics graph
+  card, and `chore_rings.get_history` returns a chore's log and summary.
+- The Chore Rings device offers **device triggers** in the automation editor:
+  chore completed, became due soon, due or overdue, snoozed, skipped or
+  reassigned, for every chore or one.
+
+All data stays local.
 
 ## Installation (HACS)
 

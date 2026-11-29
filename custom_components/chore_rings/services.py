@@ -29,6 +29,7 @@ from .models import (
     Notifications,
     Priority,
     RepeatFrom,
+    Rotation,
     Season,
     Source,
     Status,
@@ -51,6 +52,8 @@ SERVICE_RESUME = "resume"
 SERVICE_PAUSE_ALL = "pause_all"
 SERVICE_RESUME_ALL = "resume_all"
 SERVICE_GET_CHORES = "get_chores"
+SERVICE_REASSIGN = "reassign"
+SERVICE_GET_HISTORY = "get_history"
 
 
 def _date_or_datetime(value: Any) -> date | datetime:
@@ -78,11 +81,15 @@ TARGET = {
     vol.Exclusive(ATTR_ENTITY_ID, "chore"): cv.entity_id,
 }
 
+# A person, notify entity or service, or "assignee" (follows the rotation).
+NOTIFY_TARGET = vol.Any("assignee", cv.entity_id)
+PERSON = cv.entity_domain("person")
+
 TRIGGERS = ["window_open", "due_soon", "due", "overdue", "escalation", "completed"]
 NOTIFICATIONS_SCHEMA = vol.Schema(
     {
         vol.Optional("enabled"): cv.boolean,
-        vol.Optional("targets"): vol.All(cv.ensure_list, [cv.entity_id]),
+        vol.Optional("targets"): vol.All(cv.ensure_list, [NOTIFY_TARGET]),
         vol.Optional("window_open"): cv.boolean,
         vol.Optional("due_soon"): cv.boolean,
         vol.Optional("due"): cv.boolean,
@@ -94,7 +101,7 @@ NOTIFICATIONS_SCHEMA = vol.Schema(
         vol.Optional("escalate_after"): vol.Any(
             None, vol.All(vol.Coerce(int), vol.Range(min=1, max=100))
         ),
-        vol.Optional("escalation_targets"): vol.All(cv.ensure_list, [cv.entity_id]),
+        vol.Optional("escalation_targets"): vol.All(cv.ensure_list, [NOTIFY_TARGET]),
         vol.Optional("completed_by_other"): cv.boolean,
         vol.Optional("templates"): {vol.In(TRIGGERS): cv.string},
     }
@@ -115,6 +122,8 @@ CHORE_FIELDS: dict[Any, Any] = {
     vol.Optional("emoji"): vol.Any(None, cv.string),
     vol.Optional("area_id"): vol.Any(None, cv.string),
     vol.Optional("labels"): vol.All(cv.ensure_list, [cv.string]),
+    vol.Optional("assignees"): vol.All(cv.ensure_list, [PERSON], vol.Unique()),
+    vol.Optional("rotation"): vol.Coerce(Rotation),
     vol.Optional("priority"): vol.Coerce(Priority),
     vol.Optional("effort"): vol.Any(None, vol.All(vol.Coerce(int), vol.Range(min=1))),
     vol.Optional("due_soon_at"): vol.Any(None, _percent),
@@ -155,6 +164,16 @@ GET_CHORES_SCHEMA = vol.Schema(
         vol.Optional("status"): vol.All(cv.ensure_list, [vol.Coerce(Status)]),
         vol.Optional("area_id"): vol.All(cv.ensure_list, [cv.string]),
         vol.Optional("label"): vol.All(cv.ensure_list, [cv.string]),
+        vol.Optional("person"): vol.All(cv.ensure_list, [PERSON]),
+    }
+)
+REASSIGN_SCHEMA = vol.Schema({**TARGET, vol.Optional("person"): vol.Any(None, PERSON)})
+DELETE_SCHEMA = vol.Schema({**TARGET, vol.Optional("keep_history", default=True): bool})
+GET_HISTORY_SCHEMA = vol.Schema(
+    {
+        **TARGET,
+        vol.Optional("since"): cv.datetime,
+        vol.Optional("person"): PERSON,
     }
 )
 
@@ -309,7 +328,9 @@ def async_setup_services(hass: HomeAssistant) -> None:
     async def delete(call: ServiceCall) -> None:
         manager = _manager(hass)
         await manager.async_delete_chore(
-            _chore_id(hass, manager, call.data), call.context
+            _chore_id(hass, manager, call.data),
+            call.context,
+            keep_history=call.data["keep_history"],
         )
 
     async def pause(call: ServiceCall) -> None:
@@ -333,6 +354,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
         statuses = {s.value for s in call.data.get("status", [])}
         areas = set(call.data.get("area_id", []))
         labels = set(call.data.get("label", []))
+        people = set(call.data.get("person", []))
         chores = []
         for chore_id in manager.sorted_ids():
             info = manager.describe(chore_id)
@@ -342,8 +364,36 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 continue
             if labels and not labels & set(info["labels"]):
                 continue
+            if people and not people & set(manager.responsible(chore_id)):
+                continue
             chores.append(info)
         return {"chores": chores}
+
+    async def reassign(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        await manager.async_reassign(
+            _chore_id(hass, manager, call.data), call.data.get("person"), call.context
+        )
+
+    async def get_history(call: ServiceCall) -> ServiceResponse:
+        manager = _manager(hass)
+        chore_id = _chore_id(hass, manager, call.data)
+        since = call.data.get("since")
+        since = dt_util.as_utc(since) if since else None
+        person = call.data.get("person")
+        completions = [
+            c.public_dict()
+            for c in reversed(manager.completions(chore_id))
+            if (since is None or c.completed_at >= since)
+            and (person is None or c.completed_by == person)
+        ]
+        summary = await manager.statistics.async_summary(chore_id, since)
+        return {
+            "chore_id": chore_id,
+            "name": manager.chore(chore_id).name,
+            "completions": completions,
+            "summary": summary,
+        }
 
     optional = SupportsResponse.OPTIONAL
     services: list[tuple[str, Any, vol.Schema, SupportsResponse]] = [
@@ -354,12 +404,19 @@ def async_setup_services(hass: HomeAssistant) -> None:
         (SERVICE_RESET, reset, TARGET_SCHEMA, SupportsResponse.NONE),
         (SERVICE_CREATE, create, CREATE_SCHEMA, optional),
         (SERVICE_UPDATE, update, UPDATE_SCHEMA, optional),
-        (SERVICE_DELETE, delete, TARGET_SCHEMA, SupportsResponse.NONE),
+        (SERVICE_DELETE, delete, DELETE_SCHEMA, SupportsResponse.NONE),
         (SERVICE_PAUSE, pause, PAUSE_SCHEMA, SupportsResponse.NONE),
         (SERVICE_RESUME, resume, TARGET_SCHEMA, SupportsResponse.NONE),
         (SERVICE_PAUSE_ALL, pause_all, PAUSE_ALL_SCHEMA, SupportsResponse.NONE),
         (SERVICE_RESUME_ALL, resume_all, vol.Schema({}), SupportsResponse.NONE),
         (SERVICE_GET_CHORES, get_chores, GET_CHORES_SCHEMA, SupportsResponse.ONLY),
+        (SERVICE_REASSIGN, reassign, REASSIGN_SCHEMA, SupportsResponse.NONE),
+        (
+            SERVICE_GET_HISTORY,
+            get_history,
+            GET_HISTORY_SCHEMA,
+            SupportsResponse.ONLY,
+        ),
     ]
     for name, handler, schema, supports in services:
         hass.services.async_register(

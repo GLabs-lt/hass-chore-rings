@@ -4,12 +4,15 @@ import { test } from "node:test";
 import { draftFrom as draftFromChore, draftToData } from "../src/form-data";
 import {
   agendaGroups,
+  bucket,
   filterChores,
+  groupByDay,
   intervalsInDays,
   liveProgress,
   liveStatus,
   overdueBadge,
   plannedDays,
+  responsible,
   snoozePresets,
   sortChores,
 } from "../src/logic";
@@ -29,6 +32,9 @@ function chore(overrides: Partial<Chore> = {}): Chore {
     emoji: "🪴",
     area: null,
     labels: [],
+    assignees: [],
+    assignee: null,
+    rotation: "none",
     priority: "normal",
     effort: null,
     notes: null,
@@ -160,3 +166,43 @@ test("localize falls back to English and to the key", () => {
   assert.equal(t("en", "nope.nothing"), "nope.nothing");
 });
 
+
+test("person filter follows the current assignee, else every assignee", () => {
+  const shared = chore({ chore_id: "s", assignees: ["person.anna", "person.ben"] });
+  const turn = chore({ chore_id: "t", assignees: ["person.anna", "person.ben"], assignee: "person.ben" });
+  const anyone = chore({ chore_id: "x" });
+  assert.deepEqual(responsible(turn), ["person.ben"]);
+  assert.deepEqual(responsible(shared), ["person.anna", "person.ben"]);
+  const ids = (person: string) =>
+    filterChores([shared, turn, anyone], { person: [person] }, T0).map((c) => c.chore_id).sort();
+  assert.deepEqual(ids("person.anna"), ["s"]);
+  assert.deepEqual(ids("person.ben"), ["s", "t"]);
+});
+
+test("summary buckets are live", () => {
+  const late = chore({ chore_id: "late", next_due: iso(T0 - 3 * DAY), overdue_from: iso(T0 - 2 * DAY), status: "overdue" });
+  const today = chore({ chore_id: "today", next_due: iso(T0 + 3_600_000), due_soon_from: iso(T0 - DAY) });
+  const later = chore({ chore_id: "later" });
+  const all = [late, today, later];
+  assert.deepEqual(bucket(all, "overdue", T0).map((c) => c.chore_id), ["late"]);
+  assert.deepEqual(bucket(all, "due_today", T0).map((c) => c.chore_id), ["today"]);
+  assert.deepEqual(bucket(all, "due_soon", T0).map((c) => c.chore_id), ["today"]);
+});
+
+test("completions group by local day, newest first", () => {
+  const at = (ms: number) => ({ completed_at: iso(ms) });
+  const groups = groupByDay([at(T0 - DAY), at(T0), at(T0 + 60_000)]);
+  assert.equal(groups.length, 2);
+  assert.equal(groups[0][1][0].completed_at, iso(T0 + 60_000));
+});
+
+test("new assignee fields round-trip through the form", () => {
+  const original = chore({ assignees: ["person.anna"], rotation: "none" });
+  const draft = { ...draftFromChore(original), assignees: ["person.anna", "person.ben"], rotation: "round_robin" as const };
+  assert.deepEqual(draftToData(draft, original), {
+    assignees: ["person.anna", "person.ben"],
+    rotation: "round_robin",
+  });
+  const fresh = draftToData({ ...draftFromChore(), name: "Dust" });
+  assert.equal("assignees" in fresh, false);
+});

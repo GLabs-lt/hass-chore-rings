@@ -44,7 +44,7 @@ PROGRESS_STEP_SHORT: Final = timedelta(minutes=1)
 
 STORAGE_KEY: Final = f"{DOMAIN}.chores"
 STORAGE_VERSION: Final = 1
-STORAGE_MINOR_VERSION: Final = 1
+STORAGE_MINOR_VERSION: Final = 2
 
 # Dispatcher signals
 SIGNAL_CHORE_ADDED: Final = f"{DOMAIN}_chore_added"
@@ -56,7 +56,9 @@ EVENT_SNOOZED: Final = f"{DOMAIN}_snoozed"
 EVENT_SKIPPED: Final = f"{DOMAIN}_skipped"
 EVENT_CREATED: Final = f"{DOMAIN}_created"
 EVENT_DELETED: Final = f"{DOMAIN}_deleted"
+EVENT_REASSIGNED: Final = f"{DOMAIN}_reassigned"
 EVENT_NOTIFICATION_ACTION: Final = f"{DOMAIN}_notification_action"
 
 # Entity ids that are fixed by the spec
 TODO_ENTITY_ID: Final = "todo.chore_rings"
+CALENDAR_ENTITY_ID: Final = "calendar.chore_rings"

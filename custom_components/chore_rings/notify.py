@@ -85,6 +85,10 @@ class Resolved:
         return bool(self.services or self.mobile or self.entities)
 
 
+# Dynamic target: whoever is responsible for the chore now.
+ASSIGNEE = "assignee"
+
+
 def in_quiet_hours(now: time, start: time | None, end: time | None) -> bool:
     """Return True if a local time of day is inside quiet hours (may span midnight)."""
     if start is None or end is None or start == end:
@@ -356,7 +360,7 @@ class Notifier:
         for chore_id in chore_ids:
             chore = self.manager.chore(chore_id)
             targets = (
-                chore.notifications.escalation_targets
+                self.targets_for(chore, chore.notifications.escalation_targets)
                 if trigger is Trigger.ESCALATION
                 else self.targets_for(chore)
             )
@@ -403,9 +407,41 @@ class Notifier:
                 ids.append(chore_id)
         return ids
 
-    def targets_for(self, chore: Chore) -> list[str]:
-        """Return a chore's targets, or the household default."""
-        return chore.notifications.targets or self.settings.default_targets
+    def targets_for(
+        self,
+        chore: Chore,
+        targets: list[str] | None = None,
+        *,
+        everyone: bool = False,
+    ) -> list[str]:
+        """Return a chore's targets with "assignee" replaced by real people.
+
+        Without targets of its own, a chore with assignees notifies its
+        assignee, and any other chore the household default targets.
+        `everyone` expands "assignee" to all assignees, for clearing phones
+        after the rotation has moved on.
+        """
+        if targets is None:
+            targets = chore.notifications.targets or (
+                [ASSIGNEE] if chore.assignees else self.settings.default_targets
+            )
+        out: list[str] = []
+        for target in targets:
+            if target != ASSIGNEE:
+                out.append(target)
+            elif everyone:
+                out.extend(chore.assignees)
+            else:
+                out.extend(self.manager.responsible(chore.id))
+        return list(dict.fromkeys(out))
+
+    def assignee_name(self, chore: Chore) -> str:
+        """Return the friendly names of who is responsible now."""
+        names = []
+        for person in self.manager.responsible(chore.id):
+            state = self.hass.states.get(person)
+            names.append(state.name if state else person)
+        return ", ".join(names)
 
     def _placeholders(self, chore: Chore) -> dict[str, Any]:
         ev = self.manager.evaluation(chore.id)
@@ -422,7 +458,7 @@ class Notifier:
             "days_overdue": days_overdue,
             "days_until_due": ev.days_until_due,
             "due": dt_util.as_local(ev.due).strftime("%H:%M"),
-            "assignee": "",
+            "assignee": self.assignee_name(chore),
         }
 
     def message(self, trigger: Trigger, chore: Chore) -> str:
@@ -588,8 +624,8 @@ class Notifier:
     def _watched_persons(self) -> list[str]:
         targets = set(self.settings.default_targets)
         for chore_id in self.manager.chore_ids:
-            notifications = self.manager.chore(chore_id).notifications
-            targets |= set(notifications.targets)
+            chore = self.manager.chore(chore_id)
+            targets |= set(chore.notifications.targets) | set(chore.assignees)
         return sorted(t for t in targets if t.startswith("person."))
 
     @callback
@@ -610,7 +646,9 @@ class Notifier:
         persistent_notification.async_dismiss(self.hass, f"{DOMAIN}_{chore_id}")
         if not settings.enabled:
             return
-        targets = self.targets_for(chore) + settings.escalation_targets
+        targets = self.targets_for(chore, everyone=True) + self.targets_for(
+            chore, settings.escalation_targets, everyone=True
+        )
         resolved = self.resolve(targets)
         for service in sorted(resolved.mobile):
             await self._call(
@@ -620,7 +658,9 @@ class Notifier:
             )
         if settings.completed_by_other and completion.completed_by:
             others = [
-                t for t in self.targets_for(chore) if t != completion.completed_by
+                t
+                for t in self.targets_for(chore, everyone=True)
+                if t != completion.completed_by
             ]
             who = completion.completed_by
             if (state := self.hass.states.get(who)) is not None:

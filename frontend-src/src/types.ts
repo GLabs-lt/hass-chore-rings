@@ -12,6 +12,7 @@ export type Status =
   | "done";
 
 export type Unit = "hour" | "day" | "week" | "month" | "year";
+export type Rotation = "none" | "round_robin" | "least_recent";
 
 /** One chore as sent by `chore_rings/subscribe`. */
 export interface Chore {
@@ -22,6 +23,10 @@ export interface Chore {
   emoji: string | null;
   area: string | null;
   labels: string[];
+  assignees: string[];
+  /** Who is responsible now; null means every assignee (or anyone). */
+  assignee: string | null;
+  rotation: Rotation;
   priority: "low" | "normal" | "high";
   effort: number | null;
   notes: string | null;
@@ -53,9 +58,25 @@ export interface Chore {
   entity_id: string | null;
 }
 
+/** One assignee as sent by `chore_rings/subscribe`. */
+export interface Person {
+  person: string;
+  name: string;
+  picture: string | null;
+  /** Chore ids the person is responsible for now, most urgent first. */
+  assigned: string[];
+  due: number;
+  overdue: number;
+  due_today: number;
+  completed_this_week: number;
+  streak: number;
+}
+
 export interface Snapshot {
   chores: Chore[];
   household_paused: boolean;
+  people: Person[];
+  summary: { score: number; overdue: number; due_today: number; due_soon: number };
 }
 
 export interface Completion {
@@ -66,6 +87,9 @@ export interface Completion {
   completed_by: string | null;
   note: string | null;
   was_overdue_by: number;
+  /** Household-wide history only. */
+  name?: string;
+  emoji?: string | null;
 }
 
 export type AnimationMode = "full" | "reduced" | "off";
@@ -77,6 +101,8 @@ export interface FilterConfig {
   area?: string[];
   label?: string[];
   status?: Status[];
+  /** Only chores these people are responsible for now. */
+  person?: string[];
   max_items?: number;
   hide_on_track?: boolean;
   show_scheduled?: boolean;
@@ -87,6 +113,10 @@ export interface CardConfig extends FilterConfig {
   type: string;
   title?: string;
   chore_id?: string;
+  /** Person card: the person entity. */
+  person_entity?: string;
+  /** History card: how many completions to show. */
+  limit?: number;
   ring_size?: number;
   show_labels?: boolean;
   compact?: boolean;

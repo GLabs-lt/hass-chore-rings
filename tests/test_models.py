@@ -6,12 +6,14 @@ from datetime import UTC, datetime, timedelta
 
 from homeassistant.core import HomeAssistant
 
+from custom_components.chore_rings.const import STORAGE_KEY
 from custom_components.chore_rings.models import (
     Chore,
     ChoreState,
     ChoreType,
     Completion,
     Priority,
+    Rotation,
     Season,
     Source,
     Unit,
@@ -34,6 +36,8 @@ def full_chore() -> Chore:
         emoji="🌬️",
         area_id="kitchen",
         labels=["indoor"],
+        assignees=["person.anna", "person.ben"],
+        rotation=Rotation.ROUND_ROBIN,
         priority=Priority.HIGH,
         effort=15,
         due_soon_at=70,
@@ -51,7 +55,12 @@ def test_chore_round_trip() -> None:
 
 
 def test_state_and_completion_round_trip() -> None:
-    state = ChoreState(cycle_start=NOW, next_due=NOW + timedelta(days=1), streak=3)
+    state = ChoreState(
+        cycle_start=NOW,
+        next_due=NOW + timedelta(days=1),
+        streak=3,
+        assignee="person.ben",
+    )
     assert ChoreState.from_dict(state.as_dict()) == state
     completion = Completion(
         id="c",
@@ -84,3 +93,30 @@ async def test_store_round_trip(hass: HomeAssistant) -> None:
     loaded = await ChoreRingsStore(hass).async_load_data()
     assert loaded.chores == data.chores
     assert loaded.states == data.states
+    assert loaded.statistics == {}
+
+
+async def test_store_migrates_from_1_1(hass: HomeAssistant, hass_storage) -> None:
+    old = full_chore().as_dict()
+    for key in ("assignees", "rotation"):
+        del old[key]
+    hass_storage[STORAGE_KEY] = {
+        "version": 1,
+        "minor_version": 1,
+        "key": STORAGE_KEY,
+        "data": {
+            "chores": [old],
+            "states": {
+                "abc": {"cycle_start": NOW.isoformat(), "next_due": NOW.isoformat()}
+            },
+            "completions": {},
+            "household": {},
+        },
+    }
+    loaded = await ChoreRingsStore(hass).async_load_data()
+    chore = loaded.chores["abc"]
+    assert chore.assignees == []
+    assert chore.rotation is Rotation.NONE
+    assert loaded.states["abc"].assignee is None
+    # No totals yet, so the stored completions get written on the next start.
+    assert loaded.statistics == {}

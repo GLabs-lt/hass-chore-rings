@@ -341,3 +341,38 @@ def due_soon_time(
 def _earliest(*times: datetime | None) -> datetime | None:
     present = [t for t in times if t is not None]
     return min(present) if present else None
+
+
+def upcoming_dues(
+    chore: Chore,
+    state: ChoreState,
+    ev: Evaluation,
+    until: datetime,
+    tz: tzinfo,
+    limit: int = 500,
+) -> list[datetime]:
+    """Return the chore's due dates up to `until`, assuming it is done on time.
+
+    The first is the current due date (which may be in the past while the
+    chore is overdue). Paused and finished chores have none; occurrences
+    outside a chore's season are left out.
+    """
+    if ev.status in (Status.PAUSED, Status.DONE):
+        return []
+    dues = [ev.due]
+    if chore.is_repeating:
+        every, unit = _interval(chore)
+        index = state.due_index
+        due = ev.due
+        while len(dues) < limit:
+            if chore.repeat_from is RepeatFrom.FIXED_INTERVAL:
+                index += 1
+                due = occurrence(chore.start, index, every, unit, tz)
+            else:
+                due = add_interval(due, every, unit, tz)
+            if due >= until:
+                break
+            dues.append(due)
+    if chore.season is not None:
+        dues = [d for d in dues if chore.season.contains(d.astimezone(tz).month)]
+    return [d for d in dues if d < until]

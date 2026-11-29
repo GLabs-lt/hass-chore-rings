@@ -77,6 +77,7 @@ abstract class ChoreRingsEditorBase extends LitElement {
       { name: "chores", selector: { select: { multiple: true, mode: "dropdown", options: this.choreOptions() } } },
       { name: "area", selector: { area: { multiple: true } } },
       { name: "label", selector: { label: { multiple: true } } },
+      { name: "person", selector: { entity: { domain: "person", multiple: true } } },
       {
         name: "status",
         selector: {
@@ -185,6 +186,49 @@ export class ChoreRingsAgendaCardEditor extends ChoreRingsEditorBase {
         ],
       },
       ...this.commonDisplay(),
+    ];
+  }
+}
+
+@customElement("chore-rings-person-card-editor")
+export class ChoreRingsPersonCardEditor extends ChoreRingsEditorBase {
+  protected schema(): Schema {
+    return [
+      { name: "person_entity", required: true, selector: { entity: { domain: "person" } } },
+      { name: "title", selector: { text: {} } },
+      {
+        type: "grid",
+        name: "",
+        schema: [
+          { name: "ring_size", selector: { number: { min: 24, max: 96, mode: "box", unit_of_measurement: "px" } } },
+          { name: "hide_on_track", selector: { boolean: {} } },
+          { name: "max_items", selector: { number: { min: 1, max: 100, mode: "box" } } },
+        ],
+      },
+      ...this.commonDisplay(),
+    ];
+  }
+}
+
+@customElement("chore-rings-summary-card-editor")
+export class ChoreRingsSummaryCardEditor extends ChoreRingsEditorBase {
+  protected schema(): Schema {
+    return [
+      { name: "title", selector: { text: {} } },
+      { name: "ring_size", selector: { number: { min: 40, max: 160, mode: "box", unit_of_measurement: "px" } } },
+      ...this.commonDisplay(),
+    ];
+  }
+}
+
+@customElement("chore-rings-history-card-editor")
+export class ChoreRingsHistoryCardEditor extends ChoreRingsEditorBase {
+  protected schema(): Schema {
+    return [
+      { name: "title", selector: { text: {} } },
+      { name: "chore_id", selector: { select: { mode: "dropdown", options: this.choreOptions() } } },
+      { name: "person_entity", selector: { entity: { domain: "person" } } },
+      { name: "limit", selector: { number: { min: 1, max: 200, mode: "box" } } },
     ];
   }
 }

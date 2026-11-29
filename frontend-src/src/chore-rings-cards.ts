@@ -5,11 +5,14 @@
 
 import "./cards/agenda-card";
 import "./cards/grid-card";
+import "./cards/history-card";
+import "./cards/person-card";
 import "./cards/ring-card";
+import "./cards/summary-card";
 import "./editor";
 import { t } from "./localize";
 
-export const CARD_VERSION = "0.2.0";
+export const CARD_VERSION = "0.4.0";
 
 interface CustomCardEntry {
   type: string;
@@ -31,6 +34,9 @@ for (const [type, key] of [
   ["chore-rings-card", "ring"],
   ["chore-rings-grid-card", "grid"],
   ["chore-rings-agenda-card", "agenda"],
+  ["chore-rings-person-card", "person"],
+  ["chore-rings-summary-card", "summary"],
+  ["chore-rings-history-card", "history"],
 ] as const) {
   if (!window.customCards.some((card) => card.type === type)) {
     window.customCards.push({

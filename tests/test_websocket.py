@@ -81,3 +81,49 @@ async def test_not_loaded(hass: HomeAssistant, hass_ws_client) -> None:
     await client.send_json_auto_id({"type": f"{DOMAIN}/list"})
     msg = await client.receive_json()
     assert msg["error"]["code"] == "not_loaded"
+
+
+async def test_people_summary_and_household_history(
+    hass: HomeAssistant, entry, hass_ws_client
+) -> None:
+    hass.states.async_set("person.anna", "home", {"friendly_name": "Anna"})
+    bins = await create(
+        hass,
+        name="Bins",
+        emoji="🗑️",
+        due_after=1,
+        due_unit="week",
+        assignees=["person.anna"],
+    )
+    plants = await create(hass, name="Plants", due_after=1, due_unit="week")
+    for chore, who in ((bins, "person.anna"), (plants, "person.ben")):
+        await hass.services.async_call(
+            DOMAIN,
+            "complete",
+            {"chore_id": chore["chore_id"], "completed_by": who},
+            blocking=True,
+        )
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/list"})
+    result = (await client.receive_json())["result"]
+    assert result["summary"] == {
+        "score": 100,
+        "overdue": 0,
+        "due_today": 0,
+        "due_soon": 0,
+    }
+    [anna] = result["people"]
+    assert anna["person"] == "person.anna"
+    assert anna["name"] == "Anna"
+    assert anna["assigned"] == [bins["chore_id"]]
+    assert anna["completed_this_week"] == 1
+
+    await client.send_json_auto_id({"type": f"{DOMAIN}/history", "limit": 10})
+    items = (await client.receive_json())["result"]["completions"]
+    assert [i["name"] for i in items] == ["Plants", "Bins"]
+    assert items[1]["emoji"] == "🗑️"
+    await client.send_json_auto_id(
+        {"type": f"{DOMAIN}/history", "person": "person.anna"}
+    )
+    items = (await client.receive_json())["result"]["completions"]
+    assert [i["name"] for i in items] == ["Bins"]

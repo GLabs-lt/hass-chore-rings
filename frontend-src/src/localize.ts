@@ -24,6 +24,10 @@ const en = {
   type: { interval: "Interval", end_date: "End date" },
   repeat_from: { last_completion: "Last completion", fixed_interval: "Fixed interval" },
   priority: { low: "Low", normal: "Normal", high: "High" },
+  rotation: { none: "No rotation", round_robin: "Take turns", least_recent: "Least recent first" },
+  summary: { score: "Household score", overdue: "overdue", due_today: "due today", due_soon: "due soon" },
+  person: { due: "to do", this_week: "this week", streak: "on time in a row", shared: "shared" },
+  history: { today: "Today", yesterday: "Yesterday", late: "late", someone: "Someone" },
   action: {
     complete: "Complete",
     undo: "Undo",
@@ -37,6 +41,7 @@ const en = {
     resume: "Resume",
     save: "Save",
     create: "Add chore",
+    reassign: "Reassign",
     cancel: "Cancel",
     close: "Close",
     more: "More options",
@@ -58,6 +63,8 @@ const en = {
     priority: "Priority",
     effort: "Effort (minutes)",
     snooze_until: "Snooze until",
+    assignees: "Assignees",
+    rotation: "Rotation",
   },
   info: {
     next_due: "Next due",
@@ -79,6 +86,11 @@ const en = {
     choose_chore: "Choose a chore in the card editor",
     completed: "Completed",
     vacation: "Vacation mode is on",
+    anyone: "Nobody ticked means anyone can do it.",
+    assignee: "Assignee",
+    every_assignee: "Every assignee",
+    choose_person: "Choose a person in the card editor",
+    nothing_assigned: "Nothing assigned",
   },
   editor: {
     title: "Title",
@@ -105,6 +117,9 @@ const en = {
     animations_off: "Off",
     hold_time: "Hold time (ms)",
     overdue_pulse: "Pulse when overdue",
+    person: "People",
+    person_entity: "Person",
+    limit: "Completions to show",
   },
   card: {
     ring: "Chore Rings: ring",
@@ -113,6 +128,12 @@ const en = {
     grid_description: "Rings for a filtered set of chores, grouped by area.",
     agenda: "Chore Rings: agenda",
     agenda_description: "Chores grouped by Overdue, Today, This week and Later.",
+    person: "Chore Rings: person",
+    person_description: "One person's chores, streak and completions this week.",
+    summary: "Chore Rings: summary",
+    summary_description: "Household score with overdue, due today and due soon chips.",
+    history: "Chore Rings: history",
+    history_description: "Timeline of recent completions: who did what, and when.",
   },
 };
 

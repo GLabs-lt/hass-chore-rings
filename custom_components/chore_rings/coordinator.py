@@ -53,6 +53,7 @@ from .const import (
     EVENT_COMPLETED,
     EVENT_CREATED,
     EVENT_DELETED,
+    EVENT_REASSIGNED,
     EVENT_SKIPPED,
     EVENT_SNOOZED,
     EVENT_STATUS_CHANGED,
@@ -61,12 +62,15 @@ from .const import (
     UNDO_WINDOW,
 )
 from .models import (
+    ATTENTION_STATUSES,
+    LIVE_STATUSES,
     Chore,
     ChoreState,
     ChoreType,
     Completion,
     Priority,
     RepeatFrom,
+    Rotation,
     Source,
     Status,
     new_id,
@@ -85,6 +89,7 @@ from .scheduler import (
     state_after_completion,
     state_after_resume,
 )
+from .statistics import ChoreStatistics
 from .store import ChoreRingsStore, StoreData
 
 _LOGGER = logging.getLogger(__name__)
@@ -185,6 +190,7 @@ class ChoreManager:
         self._listeners: dict[str | None, list[Callable[[], None]]] = {}
         self._unsubs: list[CALLBACK_TYPE] = []
         self.notifier: Notifier | None = None
+        self.statistics = ChoreStatistics(hass, self)
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -208,6 +214,7 @@ class ChoreManager:
         self.notifier = Notifier(self.hass, self)
         await self.notifier.async_setup()
         self.notifier.async_check_all()
+        self.statistics.async_backfill()
 
     async def async_unload(self) -> None:
         """Cancel timers and write pending changes."""
@@ -237,6 +244,17 @@ class ChoreManager:
     def chore_ids(self) -> list[str]:
         """Return all chore ids."""
         return list(self._data.chores)
+
+    @property
+    def statistics_totals(self) -> dict[str, dict[str, Any]]:
+        """Return the stored completion totals behind the statistics."""
+        return self._data.statistics
+
+    def text(self, key: str, **values: Any) -> str:
+        """Return a translated message text from the "common" strings."""
+        if self.notifier is None:
+            return key
+        return self.notifier.text(key, **values)
 
     @property
     def household_paused(self) -> bool:
@@ -269,6 +287,59 @@ class ChoreManager:
     def completions(self, chore_id: str) -> list[Completion]:
         """Return the stored completions of a chore, oldest first."""
         return list(self._data.completions.get(chore_id, []))
+
+    def responsible(self, chore_id: str) -> list[str]:
+        """Return who is responsible now: the current assignee, else all assignees."""
+        state = self._data.states[chore_id]
+        if state.assignee:
+            return [state.assignee]
+        return list(self._data.chores[chore_id].assignees)
+
+    def people(self) -> list[str]:
+        """Return every person that is assigned to at least one chore."""
+        found: set[str] = set()
+        for chore_id, chore in self._data.chores.items():
+            found.update(chore.assignees)
+            if assignee := self._data.states[chore_id].assignee:
+                found.add(assignee)
+        return sorted(found)
+
+    def person_summary(self, person: str) -> dict[str, Any]:
+        """Return one person's chores, counts, streak and completions this week."""
+        today = dt_util.now(self.tz).date()
+        week_ago = dt_util.utcnow() - timedelta(days=7)
+        assigned = [cid for cid in self.sorted_ids() if person in self.responsible(cid)]
+        overdue = [c for c in assigned if self._evals[c].status is Status.OVERDUE]
+        due = [c for c in assigned if self._evals[c].status in ATTENTION_STATUSES]
+        due_today = [
+            c
+            for c in assigned
+            if self._evals[c].status in LIVE_STATUSES
+            and self._evals[c].due.astimezone(self.tz).date() <= today
+        ]
+        done = sorted(
+            (
+                c
+                for items in self._data.completions.values()
+                for c in items
+                if c.completed_by == person
+            ),
+            key=lambda c: c.completed_at,
+        )
+        streak = 0
+        for completion in reversed(done):
+            if completion.was_overdue_by > 0:
+                break
+            streak += 1
+        return {
+            "person": person,
+            "assigned": assigned,
+            "due": due,
+            "overdue": overdue,
+            "due_today": due_today,
+            "completed_this_week": sum(1 for c in done if c.completed_at >= week_ago),
+            "streak": streak,
+        }
 
     def sorted_ids(self, chore_ids: Iterable[str] | None = None) -> list[str]:
         """Return chore ids most urgent first."""
@@ -341,6 +412,9 @@ class ChoreManager:
             "emoji": chore.emoji,
             "area": chore.area_id,
             "labels": list(chore.labels),
+            "assignees": list(chore.assignees),
+            "assignee": state.assignee,
+            "rotation": chore.rotation.value,
             "priority": chore.priority.value,
             "effort": chore.effort,
             "notes": chore.notes,
@@ -453,7 +527,9 @@ class ChoreManager:
         chore = Chore(id=new_id(), created_at=now, **fields)
         _validate(chore)
         self._data.chores[chore.id] = chore
-        self._data.states[chore.id] = initial_state(chore, self.tz)
+        state = initial_state(chore, self.tz)
+        state.assignee = _first_assignee(chore)
+        self._data.states[chore.id] = state
         await self._save()
         self._refresh([chore.id], announce=False)
         async_dispatcher_send(self.hass, SIGNAL_CHORE_ADDED, chore.id)
@@ -470,16 +546,31 @@ class ChoreManager:
         self._data.chores[chore_id] = chore
         if SCHEDULE_FIELDS & changes.keys():
             self._data.states[chore_id] = self._rebuild_state(chore)
+        if {"assignees", "rotation"} & changes.keys():
+            state = self._data.states[chore_id]
+            if state.assignee not in chore.assignees:
+                state.assignee = _first_assignee(chore)
         await self._save()
         self._refresh([chore_id])
         return chore
 
     async def async_delete_chore(
-        self, chore_id: str, context: Context | None = None
+        self,
+        chore_id: str,
+        context: Context | None = None,
+        *,
+        keep_history: bool = True,
     ) -> None:
-        """Delete a chore, its state, stored completions and entities."""
+        """Delete a chore, its state, stored completions and entities.
+
+        Its long-term statistics stay unless `keep_history` is False.
+        """
         chore = self.chore(chore_id)
         self._cancel_timer(chore_id)
+        if keep_history:
+            self._data.statistics.pop(chore_id, None)
+        else:
+            self.statistics.async_clear(chore_id)
         del self._data.chores[chore_id]
         self._data.states.pop(chore_id, None)
         self._data.completions.pop(chore_id, None)
@@ -542,9 +633,11 @@ class ChoreManager:
             new_state.last_completed_by = completed_by
         new_state.streak = 0 if overdue_by > 0 else state.streak + 1
         new_state.last_skipped = None
-        self._data.states[chore_id] = new_state
         items = self._data.completions.setdefault(chore_id, [])
         items.append(completion)
+        new_state.assignee = next_assignee(chore, state.assignee, items)
+        self._data.states[chore_id] = new_state
+        self.statistics.record(chore_id, completion)
         del items[:-MAX_COMPLETIONS_PER_CHORE]
         await self._save()
         self._refresh([chore_id])
@@ -580,6 +673,7 @@ class ChoreManager:
                 translation_placeholders={"name": chore.name},
             )
         items.pop()
+        self.statistics.unrecord(chore_id, latest)
         restored = ChoreState.from_dict(latest.previous_state)
         restored.last_status = self._data.states[chore_id].last_status
         self._data.states[chore_id] = restored
@@ -711,6 +805,27 @@ class ChoreManager:
         self._refresh(self._data.chores)
         self._schedule_household()
 
+    async def async_reassign(
+        self, chore_id: str, person: str | None, context: Context | None = None
+    ) -> None:
+        """Make one person responsible now (None: every assignee again)."""
+        chore = self.chore(chore_id)
+        state = self._data.states[chore_id]
+        previous = state.assignee
+        state.assignee = person
+        await self._save()
+        self._refresh([chore_id])
+        self._fire(
+            EVENT_REASSIGNED,
+            {
+                "chore_id": chore_id,
+                "name": chore.name,
+                "from": previous,
+                "to": person,
+            },
+            context,
+        )
+
     # ------------------------------------------------------------------
     # Helpers
 
@@ -751,6 +866,7 @@ class ChoreManager:
             new.archived_at = old.archived_at
         new.last_completed = last
         new.last_completed_by = old.last_completed_by
+        new.assignee = old.assignee
         new.streak = old.streak
         new.paused = old.paused
         new.paused_at = old.paused_at
@@ -933,3 +1049,38 @@ def _validate(chore: Chore) -> None:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="end_after_start"
         )
+
+
+def _first_assignee(chore: Chore) -> str | None:
+    """Return who starts a rotating chore; None when it does not rotate."""
+    if chore.rotation is Rotation.NONE or not chore.assignees:
+        return None
+    return chore.assignees[0]
+
+
+def next_assignee(
+    chore: Chore, current: str | None, completions: list[Completion]
+) -> str | None:
+    """Return who is responsible after a completion.
+
+    Round robin moves to the person after whoever did it (or after the
+    current assignee, when someone outside the rotation did it). Least recent picks
+    the assignee who did this chore longest ago (never counts as longest).
+    Without rotation, a reassigned person stays responsible.
+    """
+    people = chore.assignees
+    if chore.rotation is Rotation.NONE or not people:
+        return current
+    if chore.rotation is Rotation.ROUND_ROBIN:
+        done_by = completions[-1].completed_by if completions else None
+        turn = done_by if done_by in people else current
+        if turn not in people:
+            return people[0]
+        assert turn is not None
+        return people[(people.index(turn) + 1) % len(people)]
+    last_done: dict[str, datetime] = {}
+    for completion in completions:
+        if completion.completed_by in people:
+            last_done[completion.completed_by] = completion.completed_at
+    oldest = datetime.min.replace(tzinfo=dt_util.UTC)
+    return min(people, key=lambda p: (last_done.get(p, oldest), people.index(p)))

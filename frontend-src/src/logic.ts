@@ -58,6 +58,11 @@ export function liveStatus(chore: Chore, now: number): Status {
   return chore.status === "overdue" || chore.status === "due" ? chore.status : "on_track";
 }
 
+/** Who is responsible for a chore now: its assignee, else all assignees. */
+export function responsible(chore: Chore): string[] {
+  return chore.assignee ? [chore.assignee] : chore.assignees;
+}
+
 /** Apply a card's filter options. Scheduled chores are hidden unless asked for. */
 export function filterChores(chores: Chore[], config: FilterConfig, now: number): Chore[] {
   let result = chores;
@@ -72,6 +77,10 @@ export function filterChores(chores: Chore[], config: FilterConfig, now: number)
   if (config.label?.length) {
     const labels = new Set(config.label);
     result = result.filter((c) => c.labels.some((l) => labels.has(l)));
+  }
+  if (config.person?.length) {
+    const people = new Set(config.person);
+    result = result.filter((c) => responsible(c).some((p) => people.has(p)));
   }
   result = result.filter((c) => {
     const status = liveStatus(c, now);
@@ -208,3 +217,31 @@ export function fromLocalInput(value: string): string | null {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
+
+/** Group completions by local day, newest first, for the history card. */
+export function groupByDay<T extends { completed_at: string }>(items: T[]): [string, T[]][] {
+  const groups = new Map<string, T[]>();
+  const sorted = [...items].sort((a, b) => ms(b.completed_at) - ms(a.completed_at));
+  for (const item of sorted) {
+    const d = new Date(item.completed_at);
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const list = groups.get(key) ?? [];
+    list.push(item);
+    groups.set(key, list);
+  }
+  return [...groups.entries()];
+}
+
+/** Chores in a summary bucket, computed live like the household sensors. */
+export function bucket(chores: Chore[], key: "overdue" | "due_today" | "due_soon", now: number): Chore[] {
+  const end = new Date(now);
+  end.setHours(24, 0, 0, 0);
+  return chores.filter((c) => {
+    const status = liveStatus(c, now);
+    if (key === "overdue") return status === "overdue";
+    if (key === "due_soon") return status === "due_soon";
+    return status !== "overdue" && LIVE_OR_SNOOZED.has(status) && ms(c.next_due) < end.getTime();
+  });
+}
+
+const LIVE_OR_SNOOZED: ReadonlySet<Status> = new Set([...LIVE, "snoozed"]);

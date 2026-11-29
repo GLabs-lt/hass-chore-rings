@@ -2,7 +2,8 @@
   "domain": "chore_rings",
   "name": "Chore Rings",
   "after_dependencies": [
-    "frontend"
+    "frontend",
+    "recorder"
   ],
   "categories": [
     "productivity_information.calendars_todos"
@@ -21,5 +22,5 @@
   "issue_tracker": "https://github.com/GLabs-lt/hass-chore-rings/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

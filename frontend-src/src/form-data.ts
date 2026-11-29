@@ -1,7 +1,7 @@
 /** The chore form's draft and its conversion to chore_rings action data. */
 
 import { fromLocalInput, toLocalInput } from "./logic";
-import type { Chore, Unit } from "./types";
+import type { Chore, Rotation, Unit } from "./types";
 
 export interface Draft {
   name: string;
@@ -18,6 +18,8 @@ export interface Draft {
   notes: string;
   priority: "low" | "normal" | "high";
   effort: string;
+  assignees: string[];
+  rotation: Rotation;
 }
 
 export function draftFrom(chore?: Chore): Draft {
@@ -36,6 +38,8 @@ export function draftFrom(chore?: Chore): Draft {
     notes: chore?.notes ?? "",
     priority: chore?.priority ?? "normal",
     effort: chore?.effort ? String(chore.effort) : "",
+    assignees: chore?.assignees ?? [],
+    rotation: chore?.rotation ?? "none",
   };
 }
 
@@ -49,6 +53,8 @@ function build(draft: Draft): Record<string, unknown> {
     priority: draft.priority,
     effort: draft.effort ? Number(draft.effort) : null,
     grace_period: { hours: draft.grace_hours || 0 },
+    assignees: draft.assignees,
+    rotation: draft.assignees.length > 1 ? draft.rotation : "none",
   };
   if (draft.type === "interval") {
     data.due_after = draft.due_after;
@@ -68,6 +74,10 @@ export function draftToData(draft: Draft, original?: Chore): Record<string, unkn
   const data = build(draft);
   if (!original) {
     for (const key of Object.keys(data)) if (data[key] === null) delete data[key];
+    if (!draft.assignees.length) {
+      delete data.assignees;
+      delete data.rotation;
+    }
     return data;
   }
   const before = build(draftFrom(original));
