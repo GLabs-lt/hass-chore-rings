@@ -35,6 +35,6 @@ test("an overdue chore notifies the mock phone once its notifications are on", a
 
   // Important chores skip quiet hours, so this goes out whatever time CI runs.
   await expect
-    .poll(async () => (await notifications()).map((m) => m.message), { timeout: 15_000 })
+    .poll(async () => (await notifications("notify.e2e_phone")).map((m) => m.message), { timeout: 15_000 })
     .toEqual([expect.stringMatching(/^Take out the trash is \d+ days? overdue$/)]);
 });

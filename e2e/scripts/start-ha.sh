@@ -3,8 +3,10 @@
 #
 # Copies e2e/ha-config to a fresh directory (E2E_HA_CONFIG, default
 # e2e/.ha-config), links the integration in, and runs `hass` in the
-# foreground. Playwright starts this and waits for the HTTP port.
-set -euo pipefail
+# foreground. Playwright starts this and waits for the HTTP port. When Home
+# Assistant restarts (exit code 100, which a supervisor would normally
+# handle), it is started again on the same config.
+set -uo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 repo="$(cd "$here/.." && pwd)"
@@ -25,6 +27,17 @@ mkdir -p "$config"
 cp -R "$here/ha-config/." "$config/"
 ln -s "$repo/custom_components/chore_rings" "$config/custom_components/chore_rings"
 
-# --skip-pip: everything the config needs is installed up front, so a missing
-# package fails fast instead of being installed mid-run.
-exec "$hass_bin" -c "$config" --skip-pip
+child=""
+trap '[ -n "$child" ] && kill -TERM "$child" 2>/dev/null; wait "$child" 2>/dev/null; exit 0' TERM INT
+
+while true; do
+  # --skip-pip: everything the config needs is installed up front, so a
+  # missing package fails fast instead of being installed mid-run.
+  "$hass_bin" -c "$config" --skip-pip &
+  child=$!
+  wait "$child"
+  code=$?
+  child=""
+  [ "$code" -eq 100 ] || exit "$code"
+  echo "Home Assistant asked to restart; starting it again" >&2
+done

@@ -9,6 +9,8 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
+from . import DOMAIN
+
 
 async def async_setup_entry(
     hass: HomeAssistant,
@@ -16,7 +18,9 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Add the recording entity."""
-    async_add_entities([RecordingNotify()])
+    entity = RecordingNotify(hass.data[DOMAIN]["messages"])
+    hass.data[DOMAIN]["entity"] = entity
+    async_add_entities([entity])
 
 
 class RecordingNotify(NotifyEntity):
@@ -25,16 +29,18 @@ class RecordingNotify(NotifyEntity):
     _attr_name = "E2E phone"
     _attr_unique_id = "e2e_phone"
 
-    def __init__(self) -> None:
-        """Start with no messages."""
-        self._messages: list[dict[str, Any]] = []
+    def __init__(self, messages: list[dict[str, Any]]) -> None:
+        """Share the message list with the phone-like notify action."""
+        self._messages = messages
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Expose the messages so tests can read them over the REST API."""
-        return {"messages": self._messages}
+        return {"messages": list(self._messages)}
 
     async def async_send_message(self, message: str, title: str | None = None) -> None:
         """Record the message and publish it in the attributes."""
-        self._messages.append({"title": title, "message": message})
+        self._messages.append(
+            {"target": "notify.e2e_phone", "title": title, "message": message}
+        )
         self.async_write_ha_state()

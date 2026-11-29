@@ -94,10 +94,19 @@ export async function getChores(): Promise<Array<Record<string, unknown>>> {
   return res.service_response.chores;
 }
 
-/** Messages the mock `notify.e2e_phone` entity received. */
-export async function notifications(): Promise<Array<{ title: string | null; message: string }>> {
+export interface Sent {
+  target: "notify.e2e_phone" | "notify.mobile_app_e2e_phone";
+  title: string | null;
+  message: string;
+  /** Only the phone-like notify action gets data (buttons, tag). */
+  data?: { tag?: string; group?: string; actions?: Array<{ action: string; title: string }>; [key: string]: unknown };
+}
+
+/** Messages the recording notify targets received, optionally for one target. */
+export async function notifications(target?: Sent["target"]): Promise<Sent[]> {
   const state = await getState("notify.e2e_phone");
-  return (state?.attributes.messages as Array<{ title: string | null; message: string }>) ?? [];
+  const all = (state?.attributes.messages as Sent[] | undefined) ?? [];
+  return target ? all.filter((m) => m.target === target) : all;
 }
 
 /** Poll until `fn` returns something truthy. */
@@ -137,4 +146,34 @@ export async function ws<T = unknown>(message: Record<string, unknown>): Promise
   } finally {
     socket.close();
   }
+}
+
+/** Fire an event on the bus as the test user (`POST /api/events/<type>`). */
+export async function fireEvent(type: string, data: Record<string, unknown> = {}): Promise<void> {
+  await api("POST", `/api/events/${type}`, data);
+}
+
+/**
+ * Save the integration's Notifications options over the options flow API,
+ * as the Configure dialog would. Fields left out are cleared, like an empty
+ * field in the form.
+ */
+export async function setNotificationOptions(values: Record<string, unknown>): Promise<void> {
+  const [entry] = await api<Array<{ entry_id: string }>>("GET", "/api/config/config_entries/entry?domain=chore_rings");
+  const flow = await api<{ flow_id: string }>("POST", "/api/config/config_entries/options/flow", {
+    handler: entry.entry_id,
+  });
+  await api("POST", `/api/config/config_entries/options/flow/${flow.flow_id}`, { next_step_id: "notifications" });
+  const done = await api<{ type: string }>("POST", `/api/config/config_entries/options/flow/${flow.flow_id}`, {
+    home_only: false,
+    weekly_summary: false,
+    ...values,
+  });
+  if (done.type !== "create_entry") throw new Error(`Options not saved: ${JSON.stringify(done)}`);
+  // Saving reloads the integration in the background: wait for it to unload
+  // (if that wasn't already missed) and come back.
+  const entryState = async () =>
+    (await api<Array<{ state: string }>>("GET", "/api/config/config_entries/entry?domain=chore_rings"))[0].state;
+  await waitFor(async () => (await entryState()) !== "loaded", "the reload to start", 2_000).catch(() => undefined);
+  await waitFor(async () => (await entryState()) === "loaded", "Chore Rings to load again");
 }

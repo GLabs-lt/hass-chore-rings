@@ -46,9 +46,12 @@ async function saveTokens(code: string): Promise<string> {
 
 /** Onboard a fresh instance; on one that is already onboarded, just log in. */
 async function onboard(): Promise<{ token: string; fresh: boolean }> {
-  const steps = await (await fetch(`${HA_URL}/api/onboarding`)).json().catch(() => []);
-  const userDone = Array.isArray(steps) && steps.some((s: { step: string; done: boolean }) => s.step === "user" && s.done);
-  if (userDone || !Array.isArray(steps)) return { token: await saveTokens(await passwordCode()), fresh: false };
+  // Once onboarding is finished and Home Assistant restarted (spec 10), the
+  // onboarding API is gone altogether.
+  const res = await fetch(`${HA_URL}/api/onboarding`);
+  const steps: Array<{ step: string; done: boolean }> = res.ok ? await res.json() : [];
+  const userDone = res.status === 404 || steps.some((s) => s.step === "user" && s.done);
+  if (userDone) return { token: await saveTokens(await passwordCode()), fresh: false };
   const { auth_code } = await post<{ auth_code: string }>("/api/onboarding/users", {
     client_id: CLIENT_ID,
     language: "en",

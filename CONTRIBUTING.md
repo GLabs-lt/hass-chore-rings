@@ -27,11 +27,24 @@ tests below.
 ## End-to-end tests
 
 `e2e/` starts a real Home Assistant with Chore Rings linked in, finishes
-onboarding through its API, and drives the UI with Playwright: adding the
-integration, the chore form, the Chores panel, dashboard cards, completing
-and snoozing from the cards, the options flow and a notification to a mock
-phone. A run takes under a minute after setup. CI runs it on pull requests
-that touch the integration, the cards or the tests, and nightly.
+onboarding through its API, and drives the UI with Playwright. It covers:
+
+- adding the integration, the chore form (emoji picker, Repeats, More
+  options), the Chores panel and the options flow
+- the agenda, ring, summary, grid, person and history cards and the tile
+  card feature: completing, Undo, snoozing, swiping and the details dialog
+- assignees and taking turns
+- notifications to a mock phone: Companion app buttons (Done, Snooze 1h,
+  Tomorrow, Skip) and `clear_notification`, quiet hours, the daily digest,
+  repeat reminders and escalation
+- a restart: chores, history, snoozes and sent reminders survive, and timers
+  are armed again
+- touch on a phone-sized page: tap, hold, sliding off a ring, and swipes
+
+A run takes about three minutes after setup; most of it is the timing tests,
+which wait on the real clock (quiet hours and the digest work to the minute)
+and the restart. CI runs it on pull requests that touch the integration, the
+cards or the tests, and nightly.
 
 ```bash
 # Once: Python 3.13 venv with Home Assistant and the packages its frontend needs
@@ -54,12 +67,16 @@ Each run starts Home Assistant on http://127.0.0.1:8123 from a fresh copy of
 `e2e/.ha-config/home-assistant.log`), so port 8123 must be free. The test user
 is `tester` / `e2e-password-123`. To poke at the same instance yourself, start
 it with `e2e/scripts/start-ha.sh` and run the tests with `E2E_REUSE=1`; tests
-that set things up only pass on a fresh instance.
+that set things up only pass on a fresh instance. The script starts Home
+Assistant again when it exits to restart, as a supervisor would.
 
 The tests build on each other (set up, add chores, then act on them), so they
-run in file order in one worker. `notify.e2e_phone` comes from the test-only
-`e2e_notify` integration in `e2e/ha-config/custom_components`; it records each
-message in its attributes. `e2e/requirements.txt` pins the frontend and a few
+run in file order in one worker. The test-only `e2e_notify` integration in
+`e2e/ha-config/custom_components` provides two mock targets: the notify entity
+`notify.e2e_phone`, and `notify.mobile_app_e2e_phone`, a notify action named
+like a Companion app phone so it gets the full payload (buttons, tag). Both
+record each message in the entity's attributes, until a restart. A tapped
+phone button is simulated by firing `mobile_app_notification_action`. `e2e/requirements.txt` pins the frontend and a few
 packages Home Assistant's own integrations need; bump them with the
 `homeassistant` version that `requirements_test.txt` pulls in.
 
