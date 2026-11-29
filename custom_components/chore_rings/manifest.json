@@ -1,6 +1,7 @@
 {
   "domain": "chore_rings",
   "name": "Chore Rings",
+  "categories": ["productivity_information.calendars_todos"],
   "codeowners": ["@Grabauskas"],
   "config_flow": true,
   "dependencies": [],
