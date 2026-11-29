@@ -111,7 +111,8 @@ export class ChoreRingsAgendaCard extends ChoreCardBase {
     const dx = this._drag?.id === chore.chore_id && this._drag.locked ? this._drag.dx : 0;
     const action = dx > 0 ? "done" : dx < 0 ? "snooze" : "";
     const armed = Math.abs(dx) >= SWIPE_PX;
-    return html`<div class="row-wrap ${action} ${armed ? "armed" : ""}">
+    const menuOpen = this.menuFor === chore.chore_id;
+    return html`<div class="row-wrap ${action} ${armed ? "armed" : ""} ${menuOpen ? "menu-open" : ""}">
       <div class="under">
         <span>${this.l("action.complete")}</span><span>${this.l("action.snooze")}</span>
       </div>
@@ -156,6 +157,11 @@ export class ChoreRingsAgendaCard extends ChoreCardBase {
       .row-wrap {
         position: relative;
         overflow: visible;
+      }
+      /* Each row is its own stacking context (it moves with transform), so
+         lift the one showing the mini menu above the rows below it. */
+      .row-wrap.menu-open {
+        z-index: 1;
       }
       .under {
         position: absolute;
