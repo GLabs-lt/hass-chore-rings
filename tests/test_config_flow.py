@@ -7,11 +7,16 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.chore_rings.const import (
     CONF_DEFAULT_DUE_TIME,
+    CONF_DIGEST_TIME,
     CONF_DUE_SOON_AT,
     CONF_DUE_SOON_BEFORE,
     CONF_GRACE_PERIOD,
+    CONF_HOME_ONLY,
     CONF_HOUSEHOLD_NAME,
     CONF_MINIMAL_ENTITIES,
+    CONF_QUIET_END,
+    CONF_QUIET_START,
+    CONF_WEEKLY_SUMMARY,
     DOMAIN,
 )
 
@@ -34,6 +39,18 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
         result["flow_id"],
         {CONF_DUE_SOON_AT: 75, CONF_DUE_SOON_BEFORE: {"days": 2}},
     )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "notifications"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        {
+            CONF_QUIET_START: "23:00:00",
+            CONF_QUIET_END: "06:30:00",
+            CONF_HOME_ONLY: False,
+            CONF_WEEKLY_SUMMARY: True,
+        },
+    )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert result["title"] == "Chore Rings"
     assert result["data"] == {
@@ -41,6 +58,10 @@ async def test_user_flow_creates_entry(hass: HomeAssistant) -> None:
         CONF_DEFAULT_DUE_TIME: "08:30:00",
         CONF_DUE_SOON_AT: 75,
         CONF_DUE_SOON_BEFORE: {"days": 2},
+        CONF_QUIET_START: "23:00:00",
+        CONF_QUIET_END: "06:30:00",
+        CONF_HOME_ONLY: False,
+        CONF_WEEKLY_SUMMARY: True,
     }
 
 
@@ -77,6 +98,9 @@ async def test_options_flow(hass: HomeAssistant, entry: MockConfigEntry) -> None
             CONF_DUE_SOON_AT: 90,
             CONF_GRACE_PERIOD: {"hours": 12},
             CONF_MINIMAL_ENTITIES: True,
+            CONF_HOME_ONLY: False,
+            CONF_WEEKLY_SUMMARY: False,
+            CONF_DIGEST_TIME: "08:00:00",
         },
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -85,3 +109,4 @@ async def test_options_flow(hass: HomeAssistant, entry: MockConfigEntry) -> None
     assert manager.settings.minimal_entities
     assert manager.settings.thresholds.due_soon_at == 90
     assert manager.settings.default_grace_period.total_seconds() == 12 * 3600
+    assert manager.settings.digest_time.hour == 8

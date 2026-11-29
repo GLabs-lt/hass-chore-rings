@@ -8,8 +8,8 @@ A Home Assistant custom integration that tracks household chores as
 "time since last done" progress rings, flags what is overdue, and notifies
 people only when they ask for it.
 
-> **Status: early development.** The core engine and the dashboard cards
-> work. Notifications and household features are in progress. See
+> **Status: early development.** The core engine, the dashboard cards and
+> notifications work. Household features are in progress. See
 > [the spec](docs/spec.md) for what is planned.
 
 ## Cards
@@ -56,6 +56,38 @@ Complete it from `button.water_the_plants_complete`, by ticking it in the
 `delete_chore`, `pause`, `resume`, `pause_all`, `resume_all` and
 `get_chores` (returns data).
 
+## Notifications
+
+Notifications are off until you turn them on for a chore, either with the
+`switch.<chore>_notifications` switch or the `notifications` field of
+`create_chore` / `update_chore`:
+
+```yaml
+action: chore_rings.update_chore
+data:
+  entity_id: sensor.water_the_plants_status
+  notifications:
+    enabled: true
+    targets: [person.anna]        # person or notify.* entities/services
+    due_soon: true
+    overdue_repeat: { days: 1 }   # remind again every day...
+    overdue_max: 3                # ...at most three times
+    escalate_after: 2             # after two reminders, tell escalation_targets
+    escalation_targets: [notify.family]
+    completed_by_other: true      # "Ben completed Water the plants"
+    templates:
+      due: "{{ chore.emoji }} {{ chore.name }} needs you"
+```
+
+Phone notifications from the Companion app carry **Done**, **Snooze 1h**,
+**Tomorrow** and **Skip** buttons; completing a chore anywhere clears them.
+Without targets (and no default targets), a persistent notification is shown.
+
+Global settings (Settings → Devices & services → Chore Rings → Configure):
+quiet hours (messages wait until they end; high-priority chores still come
+through as time-sensitive), default targets, "only when home", a daily digest
+time and a Sunday-evening weekly summary.
+
 ## Planned features
 
 - Interval chores (every N hours/days/weeks/months/years, from last completion
@@ -63,8 +95,6 @@ Complete it from `button.water_the_plants_complete`, by ticking it in the
 - Progress rings that turn amber when due soon and red when overdue.
 - Entities per chore (status, progress, next due, overdue, complete/snooze
   buttons), a shared **Chores** to-do list and a calendar.
-- Opt-in, actionable notifications (Done / Snooze from the phone), quiet hours
-  and a daily digest.
 - Lovelace cards (`chore-rings-*`) with long-press to complete and Undo.
 - Actions and events for automations, voice and NFC tags.
 - Completion history in Home Assistant long-term statistics. All data stays local.

@@ -20,7 +20,8 @@ custom_components/chore_rings/   # the integration (what HACS installs)
   websocket.py                   # chore_rings/list, /subscribe, /history for the cards
   frontend.py                    # serves the card bundle and loads it on dashboards
   entity.py                      # shared device and base entities
-  sensor.py binary_sensor.py button.py todo.py
+  notify.py                      # notifier: triggers, quiet hours, buttons, digest
+  sensor.py binary_sensor.py button.py switch.py todo.py
   const.py
   manifest.json
   strings.json, translations/
@@ -30,8 +31,8 @@ tests/                           # pytest + pytest-homeassistant-custom-componen
 docs/spec.md                     # product and technical specification
 ```
 
-The remaining modules listed in the spec's "Repo layout" (`notify.py`,
-`switch.py`, `calendar.py`, `device_trigger.py`) are added as features land.
+The remaining modules listed in the spec's "Repo layout" (`calendar.py`,
+`device_trigger.py`) are added as features land.
 They are not created as empty stubs, because hassfest validates some files and
 empty ones would fail.
 
@@ -40,7 +41,10 @@ empty ones would fail.
 `ChoreManager` (in `coordinator.py`) is the only thing that changes state.
 Actions, buttons and the to-do list call its methods; each one persists the
 store, re-evaluates the chore with `scheduler.evaluate`, updates entities,
-fires `chore_rings_*` events and re-arms that chore's timer.
+fires `chore_rings_*` events, re-arms that chore's timer and finally asks the
+notifier (`notify.py`) to check the chore. The notifier remembers which stages
+it has sent for the current due date in the chore's state, so a check is safe
+to repeat (after a restart, for example) and never sends a stage twice.
 
 Each chore has one `async_track_point_in_time` timer, set to the earlier of
 its next status change and its next progress refresh (15 minutes, or 1 minute

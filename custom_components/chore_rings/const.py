@@ -15,11 +15,22 @@ CONF_DUE_SOON_AT: Final = "due_soon_at"
 CONF_DUE_SOON_BEFORE: Final = "due_soon_before"
 CONF_GRACE_PERIOD: Final = "grace_period"
 CONF_MINIMAL_ENTITIES: Final = "minimal_entities"
+CONF_QUIET_START: Final = "quiet_start"
+CONF_QUIET_END: Final = "quiet_end"
+CONF_DEFAULT_TARGETS: Final = "default_targets"
+CONF_HOME_ONLY: Final = "home_only"
+CONF_DIGEST_TIME: Final = "digest_time"
+CONF_DIGEST_TARGETS: Final = "digest_targets"
+CONF_WEEKLY_SUMMARY: Final = "weekly_summary"
 
 DEFAULT_HOUSEHOLD_NAME: Final = "Home"
 DEFAULT_DUE_TIME: Final = "09:00:00"
 DEFAULT_DUE_SOON_AT: Final = 80.0
 DEFAULT_SNOOZE: Final = timedelta(days=1)
+DEFAULT_QUIET_START: Final = "22:00:00"
+DEFAULT_QUIET_END: Final = "07:00:00"
+# Chores crossing the same threshold this close together share one message.
+GROUP_WINDOW: Final = timedelta(minutes=15)
 
 # Undo is offered for this long after a completion is logged.
 UNDO_WINDOW: Final = timedelta(minutes=10)
@@ -45,6 +56,7 @@ EVENT_SNOOZED: Final = f"{DOMAIN}_snoozed"
 EVENT_SKIPPED: Final = f"{DOMAIN}_skipped"
 EVENT_CREATED: Final = f"{DOMAIN}_created"
 EVENT_DELETED: Final = f"{DOMAIN}_deleted"
+EVENT_NOTIFICATION_ACTION: Final = f"{DOMAIN}_notification_action"
 
 # Entity ids that are fixed by the spec
 TODO_ENTITY_ID: Final = "todo.chore_rings"

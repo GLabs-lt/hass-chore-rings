@@ -123,6 +123,76 @@ class Season:
         return month >= self.start_month or month <= self.end_month
 
 
+class Trigger(StrEnum):
+    """Notification triggers a chore can enable."""
+
+    WINDOW_OPEN = "window_open"
+    DUE_SOON = "due_soon"
+    DUE = "due"
+    OVERDUE = "overdue"
+    ESCALATION = "escalation"
+    COMPLETED = "completed"
+
+
+@dataclass(slots=True)
+class Notifications:
+    """A chore's notification settings. Off by default."""
+
+    enabled: bool = False
+    # person.*, notify.* entities or notify.* services; empty = household default.
+    targets: list[str] = field(default_factory=list)
+    window_open: bool = False
+    due_soon: bool = False
+    due: bool = True
+    overdue: bool = True
+    overdue_repeat: timedelta | None = timedelta(days=1)
+    overdue_max: int = 3
+    # After this many overdue reminders, also notify the escalation targets.
+    escalate_after: int | None = None
+    escalation_targets: list[str] = field(default_factory=list)
+    completed_by_other: bool = False
+    # Optional Jinja templates per trigger, overriding the default messages.
+    templates: dict[str, str] = field(default_factory=dict)
+
+    def as_dict(self) -> dict[str, Any]:
+        """Serialise for the store and for responses."""
+        return {
+            "enabled": self.enabled,
+            "targets": list(self.targets),
+            "window_open": self.window_open,
+            "due_soon": self.due_soon,
+            "due": self.due,
+            "overdue": self.overdue,
+            "overdue_repeat": _secs(self.overdue_repeat),
+            "overdue_max": self.overdue_max,
+            "escalate_after": self.escalate_after,
+            "escalation_targets": list(self.escalation_targets),
+            "completed_by_other": self.completed_by_other,
+            "templates": dict(self.templates),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None) -> Self:
+        """Load from the store, or from validated action data."""
+        data = data or {}
+        default = cls()
+        repeat = data.get("overdue_repeat", _secs(default.overdue_repeat))
+        return cls(
+            enabled=data.get("enabled", False),
+            targets=list(data.get("targets") or []),
+            window_open=data.get("window_open", False),
+            due_soon=data.get("due_soon", False),
+            due=data.get("due", True),
+            overdue=data.get("overdue", True),
+            overdue_repeat=(repeat if isinstance(repeat, timedelta) else _td(repeat)),
+            overdue_max=data.get("overdue_max", 3),
+            escalate_after=data.get("escalate_after"),
+            escalation_targets=list(data.get("escalation_targets") or []),
+            completed_by_other=data.get("completed_by_other", False),
+            templates=dict(data.get("templates") or {}),
+        )
+
+
 @dataclass(slots=True)
 class Chore:
     """A chore's settings: what it is and how it is scheduled."""
@@ -152,6 +222,7 @@ class Chore:
     notes: str | None = None
     active: bool = True
     season: Season | None = None
+    notifications: Notifications = field(default_factory=Notifications)
     created_at: datetime | None = None
 
     @property
@@ -188,6 +259,7 @@ class Chore:
                 if self.season
                 else None
             ),
+            "notifications": self.notifications.as_dict(),
             "created_at": _iso(self.created_at),
         }
 
@@ -222,6 +294,7 @@ class Chore:
             notes=data.get("notes"),
             active=data.get("active", True),
             season=Season(season[0], season[1]) if season else None,
+            notifications=Notifications.from_dict(data.get("notifications")),
             created_at=_dt(data.get("created_at")),
         )
 
@@ -256,6 +329,9 @@ class ChoreState:
     last_skipped: datetime | None = None
     # Last status the manager announced, so changes survive restarts.
     last_status: str | None = None
+    # Notification stages already sent this cycle, and when the last went out.
+    notified: list[str] = field(default_factory=list)
+    last_notified: datetime | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Serialise for the store."""
@@ -274,6 +350,8 @@ class ChoreState:
             "streak": self.streak,
             "last_skipped": _iso(self.last_skipped),
             "last_status": self.last_status,
+            "notified": list(self.notified),
+            "last_notified": _iso(self.last_notified),
         }
 
     @classmethod
@@ -298,11 +376,13 @@ class ChoreState:
             streak=data.get("streak", 0),
             last_skipped=_dt(data.get("last_skipped")),
             last_status=data.get("last_status"),
+            notified=list(data.get("notified") or []),
+            last_notified=_dt(data.get("last_notified")),
         )
 
     def copy(self) -> ChoreState:
-        """Return a shallow copy."""
-        return replace(self)
+        """Return a copy (lists are copied too)."""
+        return replace(self, notified=list(self.notified))
 
 
 @dataclass(slots=True)

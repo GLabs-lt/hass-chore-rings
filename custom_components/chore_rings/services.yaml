@@ -181,6 +181,10 @@ create_chore:
           min: 1
           max: 12
           mode: box
+    notifications: &notifications
+      example: '{"enabled": true, "targets": ["person.anna"], "due_soon": true}'
+      selector:
+        object:
 
 update_chore:
   fields:
@@ -210,6 +214,7 @@ update_chore:
     active: *active
     season_start: *season_start
     season_end: *season_end
+    notifications: *notifications
 
 delete_chore:
   fields:

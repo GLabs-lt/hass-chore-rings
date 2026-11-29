@@ -1,8 +1,9 @@
 """Config and options flow for Chore Rings.
 
-Setup asks for the household name and default due time, then the ring
-thresholds and the default grace period for new chores. The options flow
-changes any of these later and toggles minimal-entities mode.
+Setup asks for the household name and default due time, the ring thresholds
+and default grace period, then quiet hours, default notification targets and
+the digest. The options flow changes any of these later and toggles
+minimal-entities mode.
 """
 
 from __future__ import annotations
@@ -21,14 +22,23 @@ import voluptuous as vol
 
 from .const import (
     CONF_DEFAULT_DUE_TIME,
+    CONF_DEFAULT_TARGETS,
+    CONF_DIGEST_TARGETS,
+    CONF_DIGEST_TIME,
     CONF_DUE_SOON_AT,
     CONF_DUE_SOON_BEFORE,
     CONF_GRACE_PERIOD,
+    CONF_HOME_ONLY,
     CONF_HOUSEHOLD_NAME,
     CONF_MINIMAL_ENTITIES,
+    CONF_QUIET_END,
+    CONF_QUIET_START,
+    CONF_WEEKLY_SUMMARY,
     DEFAULT_DUE_SOON_AT,
     DEFAULT_DUE_TIME,
     DEFAULT_HOUSEHOLD_NAME,
+    DEFAULT_QUIET_END,
+    DEFAULT_QUIET_START,
     DOMAIN,
     NAME,
 )
@@ -78,6 +88,51 @@ def thresholds_schema(defaults: dict[str, Any]) -> vol.Schema:
     return vol.Schema(schema)
 
 
+TARGETS_SELECTOR = selector.EntitySelector(
+    selector.EntitySelectorConfig(domain=["person", "notify"], multiple=True)
+)
+
+
+def notifications_schema(defaults: dict[str, Any]) -> vol.Schema:
+    """Return the schema for quiet hours, default targets and the digest."""
+    return vol.Schema(
+        {
+            vol.Optional(
+                CONF_QUIET_START,
+                description={
+                    "suggested_value": defaults.get(
+                        CONF_QUIET_START, DEFAULT_QUIET_START
+                    )
+                },
+            ): selector.TimeSelector(),
+            vol.Optional(
+                CONF_QUIET_END,
+                description={
+                    "suggested_value": defaults.get(CONF_QUIET_END, DEFAULT_QUIET_END)
+                },
+            ): selector.TimeSelector(),
+            vol.Optional(
+                CONF_DEFAULT_TARGETS,
+                description={"suggested_value": defaults.get(CONF_DEFAULT_TARGETS)},
+            ): TARGETS_SELECTOR,
+            vol.Required(
+                CONF_HOME_ONLY, default=defaults.get(CONF_HOME_ONLY, False)
+            ): selector.BooleanSelector(),
+            vol.Optional(
+                CONF_DIGEST_TIME,
+                description={"suggested_value": defaults.get(CONF_DIGEST_TIME)},
+            ): selector.TimeSelector(),
+            vol.Optional(
+                CONF_DIGEST_TARGETS,
+                description={"suggested_value": defaults.get(CONF_DIGEST_TARGETS)},
+            ): TARGETS_SELECTOR,
+            vol.Required(
+                CONF_WEEKLY_SUMMARY, default=defaults.get(CONF_WEEKLY_SUMMARY, False)
+            ): selector.BooleanSelector(),
+        }
+    )
+
+
 class ChoreRingsConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the config flow for Chore Rings."""
 
@@ -108,9 +163,20 @@ class ChoreRingsConfigFlow(ConfigFlow, domain=DOMAIN):
         """Ring thresholds and the default grace period."""
         if user_input is not None:
             self._data.update(user_input)
-            return self.async_create_entry(title=NAME, data=self._data)
+            return await self.async_step_notifications()
         return self.async_show_form(
             step_id="thresholds", data_schema=thresholds_schema({})
+        )
+
+    async def async_step_notifications(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Quiet hours, default notification targets and the digest."""
+        if user_input is not None:
+            self._data.update(user_input)
+            return self.async_create_entry(title=NAME, data=self._data)
+        return self.async_show_form(
+            step_id="notifications", data_schema=notifications_schema({})
         )
 
 
@@ -125,6 +191,7 @@ class ChoreRingsOptionsFlow(OptionsFlow):
         if user_input is not None:
             return self.async_create_entry(data=user_input)
         schema = household_schema(current).extend(thresholds_schema(current).schema)
+        schema = schema.extend(notifications_schema(current).schema)
         schema = schema.extend(
             {
                 vol.Required(
