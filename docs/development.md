@@ -33,12 +33,38 @@ custom_components/chore_rings/   # the integration (what HACS installs)
 brand-src/                       # brand image sources and build.py
 frontend-src/                    # Lit + TypeScript cards, built with esbuild
 tests/                           # pytest + pytest-homeassistant-custom-component
-docs/spec.md                     # product and technical specification
+docs/                            # user docs, decisions/ (one file per decision), ideas
+scripts/decisions.py             # list, search and add decisions
 ```
 
-Every module in the spec's "Repo layout" now exists. New modules are added
-with the feature that needs them, never as empty stubs, because hassfest
-validates some files and empty ones would fail.
+New modules are added with the feature that needs them, never as empty
+stubs, because hassfest validates some files and empty ones would fail.
+
+## Docs
+
+User-facing behaviour is documented in `docs/`: [chores](chores.md),
+[entities](entities.md), [actions and events](actions.md),
+[notifications](notifications.md), [cards](cards.md) and
+[configuration](configuration.md). Update the page a change affects in the
+same PR. Why things are the way they are lives in
+[decisions/](decisions/README.md); [ideas.md](ideas.md) lists possible
+future features, not commitments.
+
+## Decisions
+
+Each decision is its own file, `docs/decisions/D-NNN-short-slug.md`, with a
+front matter header (`id`, `title`, `status`, `date`, `tags`, `supersedes`,
+`superseded_by`). Find and add them with the helper:
+
+```bash
+python scripts/decisions.py list --status accepted --tag cards
+python scripts/decisions.py search "grace period"
+python scripts/decisions.py new "Quiet hours default" --tags notifications
+python scripts/decisions.py check
+```
+
+See [decisions/README.md](decisions/README.md) for the format and `rg`
+one-liners. `tests/test_decisions.py` runs the check in CI.
 
 ## How state flows
 
@@ -56,6 +82,22 @@ for chores with intervals under a day). Datetimes are stored in UTC; calendar
 steps (days and longer) are worked out in the household time zone so they
 keep their time of day across DST. A midnight timer refreshes day-based
 values, and a time zone change re-evaluates everything.
+
+## Storage and history
+
+The store (`homeassistant.helpers.storage.Store`, versioned with migrations
+in `store.py`) keeps the chores, their current state and the last 500
+completions per chore, enough for Undo and the details dialog. Every
+completion is also written to long-term statistics (`statistics.py`), which
+is where history beyond that lives (D-006).
+
+## Websocket API
+
+The cards and the panel use `chore_rings/list`, `chore_rings/subscribe` (all
+chores, pushed again on every change) and `chore_rings/history`
+(`websocket.py`). The cards work out live progress themselves from
+`last_completed` and `next_due` every 30 seconds, so the sensors don't need
+frequent updates.
 
 ## Python setup
 

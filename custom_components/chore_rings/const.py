@@ -65,6 +65,6 @@ EVENT_DELETED: Final = f"{DOMAIN}_deleted"
 EVENT_REASSIGNED: Final = f"{DOMAIN}_reassigned"
 EVENT_NOTIFICATION_ACTION: Final = f"{DOMAIN}_notification_action"
 
-# Entity ids that are fixed by the spec
+# Fixed entity ids (D-001)
 TODO_ENTITY_ID: Final = "todo.chore_rings"
 CALENDAR_ENTITY_ID: Final = "calendar.chore_rings"

@@ -10,10 +10,6 @@ A Home Assistant custom integration that tracks household chores as
 "time since last done" progress rings, flags what is overdue, and notifies
 people only when they ask for it.
 
-> **Status: early development.** All four roadmap phases are in: the core
-> engine, the dashboard cards, notifications and household features. See
-> [the spec](docs/spec.md) for the details.
-
 ## Getting started
 
 1. Install through HACS and restart Home Assistant.
@@ -169,8 +165,6 @@ All data stays local.
 
 ## Installation (HACS)
 
-Once the first release is published:
-
 1. In HACS, open the menu and choose **Custom repositories**.
 2. Add `https://github.com/GLabs-lt/hass-chore-rings` with category **Integration**.
 3. Install **Chore Rings** and restart Home Assistant.
@@ -180,9 +174,14 @@ The dashboard cards ship with the integration and are registered automatically.
 
 ## Documentation
 
-- [Specification](docs/spec.md)
+- [Chores and rings](docs/chores.md): chore types, scheduling, statuses
+- [Dashboard cards](docs/cards.md): cards, interactions and options
+- [Entities](docs/entities.md): sensors, to-do list, calendar, statistics
+- [Actions, events and triggers](docs/actions.md)
+- [Notifications](docs/notifications.md)
+- [Configuration](docs/configuration.md)
 - [Development guide](docs/development.md)
-- [Decision log](docs/decisions.md)
+- [Decisions](docs/decisions/README.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## License
