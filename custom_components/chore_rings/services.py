@@ -24,7 +24,16 @@ import voluptuous as vol
 
 from .const import DOMAIN
 from .coordinator import ChoreManager
-from .models import ChoreType, Priority, RepeatFrom, Season, Source, Status, Unit
+from .models import (
+    ChoreType,
+    Notifications,
+    Priority,
+    RepeatFrom,
+    Season,
+    Source,
+    Status,
+    Unit,
+)
 
 ATTR_CHORE_ID = "chore_id"
 ATTR_ENTITY_ID = "entity_id"
@@ -69,6 +78,28 @@ TARGET = {
     vol.Exclusive(ATTR_ENTITY_ID, "chore"): cv.entity_id,
 }
 
+TRIGGERS = ["window_open", "due_soon", "due", "overdue", "escalation", "completed"]
+NOTIFICATIONS_SCHEMA = vol.Schema(
+    {
+        vol.Optional("enabled"): cv.boolean,
+        vol.Optional("targets"): vol.All(cv.ensure_list, [cv.entity_id]),
+        vol.Optional("window_open"): cv.boolean,
+        vol.Optional("due_soon"): cv.boolean,
+        vol.Optional("due"): cv.boolean,
+        vol.Optional("overdue"): cv.boolean,
+        vol.Optional("overdue_repeat"): vol.Any(None, cv.time_period),
+        vol.Optional("overdue_max"): vol.All(
+            vol.Coerce(int), vol.Range(min=1, max=100)
+        ),
+        vol.Optional("escalate_after"): vol.Any(
+            None, vol.All(vol.Coerce(int), vol.Range(min=1, max=100))
+        ),
+        vol.Optional("escalation_targets"): vol.All(cv.ensure_list, [cv.entity_id]),
+        vol.Optional("completed_by_other"): cv.boolean,
+        vol.Optional("templates"): {vol.In(TRIGGERS): cv.string},
+    }
+)
+
 # Fields shared by create_chore and update_chore, keyed by service field name.
 CHORE_FIELDS: dict[Any, Any] = {
     vol.Optional("name"): vol.All(cv.string, vol.Length(min=1)),
@@ -93,6 +124,7 @@ CHORE_FIELDS: dict[Any, Any] = {
     vol.Optional("active"): cv.boolean,
     vol.Optional("season_start"): vol.Any(None, _month),
     vol.Optional("season_end"): vol.Any(None, _month),
+    vol.Optional("notifications"): NOTIFICATIONS_SCHEMA,
 }
 
 COMPLETE_SCHEMA = vol.Schema(
@@ -158,13 +190,31 @@ def _chore_id(hass: HomeAssistant, manager: ChoreManager, data: dict) -> str:
 
 
 def chore_fields(
-    manager: ChoreManager, data: dict[str, Any], current: dict[str, Any] | None = None
+    manager: ChoreManager,
+    data: dict[str, Any],
+    current: dict[str, Any] | None = None,
+    notifications: Notifications | None = None,
 ) -> dict[str, Any]:
-    """Map action fields to chore model fields."""
+    """Map action fields to chore model fields.
+
+    `notifications` is the chore's current setting: given fields are merged
+    into it, so an update can change one option without repeating the rest.
+    """
     out: dict[str, Any] = {}
     renames = {"due_after": "due_every"}
+    if "notifications" in data:
+        base = notifications.as_dict() if notifications else {}
+        out["notifications"] = Notifications.from_dict(
+            {**base, **data["notifications"]}
+        )
     for key, value in data.items():
-        if key in (ATTR_CHORE_ID, ATTR_ENTITY_ID, "season_start", "season_end"):
+        if key in (
+            ATTR_CHORE_ID,
+            ATTR_ENTITY_ID,
+            "season_start",
+            "season_end",
+            "notifications",
+        ):
             continue
         if (
             key in ("start", "end")
@@ -251,6 +301,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
                 "season_start": season.start_month if season else None,
                 "season_end": season.end_month if season else None,
             },
+            current.notifications,
         )
         await manager.async_update_chore(chore_id, fields, context=call.context)
         return {"chore": manager.describe(chore_id)}

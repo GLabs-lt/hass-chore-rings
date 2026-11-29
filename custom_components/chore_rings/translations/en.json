@@ -1,4 +1,26 @@
 {
+  "common": {
+    "title": "Chore Rings",
+    "window_open": "{name} can be done from now on",
+    "due_soon": "{name} is due soon ({due})",
+    "due": "Time to: {name}",
+    "overdue": "{name} is {days} days overdue",
+    "overdue_today": "{name} is overdue",
+    "overdue_one": "{name} is 1 day overdue",
+    "escalation": "{name} is still not done",
+    "completed": "{person} completed {name}",
+    "group_due_soon": "{count} chores are due soon: {names}",
+    "group_due": "{count} chores are due: {names}",
+    "done": "Done",
+    "snooze_1h": "Snooze 1h",
+    "tomorrow": "Tomorrow",
+    "skip": "Skip",
+    "digest_title": "Chores today",
+    "digest": "{overdue} overdue, {due_today} due today: {names}",
+    "weekly_title": "Chores this week",
+    "weekly": "{total} completions ({people}). {late} done late, {overdue} overdue now.",
+    "someone": "Someone"
+  },
   "config": {
     "step": {
       "user": {
@@ -26,6 +48,28 @@
           "due_soon_before": "Optional lead time before due. Whichever threshold comes first wins.",
           "grace_period": "Time after due before a new chore counts as overdue. Each chore can change it."
         }
+      },
+      "notifications": {
+        "title": "Notifications",
+        "description": "Notifications are off until you turn them on for a chore. These are the household-wide settings.",
+        "data": {
+          "quiet_start": "Quiet hours start",
+          "quiet_end": "Quiet hours end",
+          "default_targets": "Default targets",
+          "home_only": "Only notify people who are home",
+          "digest_time": "Daily digest time",
+          "digest_targets": "Digest targets",
+          "weekly_summary": "Weekly summary"
+        },
+        "data_description": {
+          "quiet_start": "Notifications wait until quiet hours end, except for high-priority chores. Set start and end to the same time to turn quiet hours off.",
+          "quiet_end": "When held notifications go out.",
+          "default_targets": "People or notify entities for chores without their own targets. People get notifications on their Companion app devices. Without targets, a persistent notification is shown in Home Assistant.",
+          "home_only": "Send to people only while they are home; if nobody is home, wait until someone arrives.",
+          "digest_time": "Optional. Sends a summary of overdue and today's chores at this time.",
+          "digest_targets": "Who gets the digest and weekly summary. Defaults to the default targets.",
+          "weekly_summary": "On Sunday at 18:00: completions per person and what slipped."
+        }
       }
     },
     "abort": {
@@ -42,6 +86,13 @@
           "due_soon_at": "Due soon at",
           "due_soon_before": "Due soon before",
           "grace_period": "Default grace period",
+          "quiet_start": "Quiet hours start",
+          "quiet_end": "Quiet hours end",
+          "default_targets": "Default targets",
+          "home_only": "Only notify people who are home",
+          "digest_time": "Daily digest time",
+          "digest_targets": "Digest targets",
+          "weekly_summary": "Weekly summary",
           "minimal_entities": "Minimal entities"
         },
         "data_description": {
@@ -50,7 +101,14 @@
           "due_soon_at": "Share of the interval after which a ring turns due soon.",
           "due_soon_before": "Optional lead time before due. Whichever threshold comes first wins.",
           "grace_period": "Time after due before a new chore counts as overdue. Each chore can change it.",
-          "minimal_entities": "Create only the status sensor per chore. Buttons, progress, next due and overdue entities are removed; actions still work."
+          "quiet_start": "Notifications wait until quiet hours end, except for high-priority chores. Set start and end to the same time to turn quiet hours off.",
+          "quiet_end": "When held notifications go out.",
+          "default_targets": "People or notify entities for chores without their own targets. People get notifications on their Companion app devices. Without targets, a persistent notification is shown in Home Assistant.",
+          "home_only": "Send to people only while they are home; if nobody is home, wait until someone arrives.",
+          "digest_time": "Optional. Sends a summary of overdue and today's chores at this time.",
+          "digest_targets": "Who gets the digest and weekly summary. Defaults to the default targets.",
+          "weekly_summary": "On Sunday at 18:00: completions per person and what slipped.",
+          "minimal_entities": "Create only the status sensor per chore. Buttons, switches, progress, next due and overdue entities are removed; actions still work."
         }
       }
     }
@@ -101,6 +159,11 @@
       },
       "snooze": {
         "name": "{chore} snooze"
+      }
+    },
+    "switch": {
+      "notifications": {
+        "name": "{chore} notifications"
       }
     },
     "todo": {
@@ -391,6 +454,10 @@
         "season_end": {
           "name": "Season ends",
           "description": "Last month (1-12) in which the chore is active."
+        },
+        "notifications": {
+          "name": "Notifications",
+          "description": "Notification settings: enabled, targets, window_open, due_soon, due, overdue, overdue_repeat, overdue_max, escalate_after, escalation_targets, completed_by_other and templates (per trigger). On update, only the given keys change."
         }
       }
     },
@@ -493,6 +560,10 @@
         "season_end": {
           "name": "Season ends",
           "description": "Last month (1-12) in which the chore is active."
+        },
+        "notifications": {
+          "name": "Notifications",
+          "description": "Notification settings: enabled, targets, window_open, due_soon, due, overdue, overdue_repeat, overdue_max, escalate_after, escalation_targets, completed_by_other and templates (per trigger). On update, only the given keys change."
         }
       }
     },

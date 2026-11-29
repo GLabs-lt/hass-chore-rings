@@ -33,12 +33,21 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_DEFAULT_DUE_TIME,
+    CONF_DEFAULT_TARGETS,
+    CONF_DIGEST_TARGETS,
+    CONF_DIGEST_TIME,
     CONF_DUE_SOON_AT,
     CONF_DUE_SOON_BEFORE,
     CONF_GRACE_PERIOD,
+    CONF_HOME_ONLY,
     CONF_MINIMAL_ENTITIES,
+    CONF_QUIET_END,
+    CONF_QUIET_START,
+    CONF_WEEKLY_SUMMARY,
     DEFAULT_DUE_SOON_AT,
     DEFAULT_DUE_TIME,
+    DEFAULT_QUIET_END,
+    DEFAULT_QUIET_START,
     DEFAULT_SNOOZE,
     DOMAIN,
     EVENT_COMPLETED,
@@ -62,6 +71,7 @@ from .models import (
     Status,
     new_id,
 )
+from .notify import Notifier
 from .scheduler import (
     Evaluation,
     Thresholds,
@@ -107,6 +117,13 @@ class Settings:
     thresholds: Thresholds = field(default_factory=Thresholds)
     default_grace_period: timedelta = timedelta(0)
     minimal_entities: bool = False
+    quiet_start: time | None = time(22, 0)
+    quiet_end: time | None = time(7, 0)
+    default_targets: list[str] = field(default_factory=list)
+    home_only: bool = False
+    digest_time: time | None = None
+    digest_targets: list[str] = field(default_factory=list)
+    weekly_summary: bool = False
 
     @classmethod
     def from_entry(cls, entry: ConfigEntry) -> Settings:
@@ -124,7 +141,21 @@ class Settings:
             ),
             default_grace_period=grace,
             minimal_entities=bool(conf.get(CONF_MINIMAL_ENTITIES, False)),
+            quiet_start=_time(conf.get(CONF_QUIET_START, DEFAULT_QUIET_START)),
+            quiet_end=_time(conf.get(CONF_QUIET_END, DEFAULT_QUIET_END)),
+            default_targets=list(conf.get(CONF_DEFAULT_TARGETS) or []),
+            home_only=bool(conf.get(CONF_HOME_ONLY, False)),
+            digest_time=_time(conf.get(CONF_DIGEST_TIME)),
+            digest_targets=list(conf.get(CONF_DIGEST_TARGETS) or []),
+            weekly_summary=bool(conf.get(CONF_WEEKLY_SUMMARY, False)),
         )
+
+
+def _time(value: Any) -> time | None:
+    """Parse an optional time of day from a config entry."""
+    if not value:
+        return None
+    return value if isinstance(value, time) else dt_util.parse_time(str(value))
 
 
 def _duration(value: Any) -> timedelta | None:
@@ -153,6 +184,7 @@ class ChoreManager:
         self._household_timer: CALLBACK_TYPE | None = None
         self._listeners: dict[str | None, list[Callable[[], None]]] = {}
         self._unsubs: list[CALLBACK_TYPE] = []
+        self.notifier: Notifier | None = None
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -173,9 +205,15 @@ class ChoreManager:
         )
         self._refresh(self._data.chores, initial=True)
         self._schedule_household()
+        self.notifier = Notifier(self.hass, self)
+        await self.notifier.async_setup()
+        self.notifier.async_check_all()
 
     async def async_unload(self) -> None:
         """Cancel timers and write pending changes."""
+        if self.notifier is not None:
+            self.notifier.async_unload()
+            self.notifier = None
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
@@ -522,6 +560,8 @@ class ChoreManager:
             },
             context,
         )
+        if self.notifier is not None:
+            await self.notifier.async_completed(chore_id, completion)
         return completion
 
     async def async_undo(self, chore_id: str, context: Context | None = None) -> None:
@@ -751,6 +791,16 @@ class ChoreManager:
         self._store.async_delay_save(self._data.as_dict, 10)
 
     @callback
+    def async_delay_save(self) -> None:
+        """Save soon; for small bookkeeping changes such as sent notifications."""
+        self._delay_save()
+
+    @callback
+    def async_refresh_all(self) -> None:
+        """Re-evaluate every chore now, so a summary never reads stale status."""
+        self._refresh(self.chore_ids)
+
+    @callback
     def _fire(
         self, event_type: str, data: dict[str, Any], context: Context | None
     ) -> None:
@@ -803,6 +853,8 @@ class ChoreManager:
             self._delay_save()
         if not initial:
             self._notify(ids)
+        if self.notifier is not None:
+            self.notifier.async_check(ids)
 
     def _apply_automatic(self, chore: Chore, now: datetime) -> bool:
         """Apply changes that happen on their own: pause ends, season opens."""
