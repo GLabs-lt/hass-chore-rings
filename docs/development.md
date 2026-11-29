@@ -28,7 +28,9 @@ custom_components/chore_rings/   # the integration (what HACS installs)
   const.py
   manifest.json
   strings.json, translations/
+  brand/                         # icon and logo PNGs (Home Assistant 2026.3+)
   frontend/                      # built card bundle (git-ignored; built for releases)
+brand-src/                       # brand image sources and build.py
 frontend-src/                    # Lit + TypeScript cards, built with esbuild
 tests/                           # pytest + pytest-homeassistant-custom-component
 docs/spec.md                     # product and technical specification
@@ -113,11 +115,25 @@ Layout of `frontend-src/src/`:
 - `panel.ts`: the "Chores" sidebar panel; `tile-feature.ts`: the tile card feature
 - `localize.ts`: card UI text
 
+## Brand images
+
+The icon and logo live in `custom_components/chore_rings/brand/`. Home
+Assistant 2026.3 and newer shows them from there, ahead of anything in
+`home-assistant/brands`; older versions show a placeholder. Edit the
+geometry or colours in `brand-src/build.py` and rebuild:
+
+```bash
+pip install -r brand-src/requirements.txt
+python brand-src/build.py
+```
+
+It writes the SVG sources to `brand-src/` and the PNGs, trimmed, with a
+transparent background, and an `@2x` and `dark_` copy of each: icons at
+256 × 256, logos 128 px tall. `tests/test_brand.py` checks the sizes.
+
 ## CI
 
 - **Validate** (`.github/workflows/validate.yml`): hassfest and HACS validation.
-  The HACS `brands` check is skipped until the logo is submitted to
-  `home-assistant/brands`.
 - **CI** (`.github/workflows/ci.yml`): ruff lint and format check, pytest, and
   frontend typecheck and build.
 
