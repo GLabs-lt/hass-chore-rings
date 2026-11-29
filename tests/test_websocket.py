@@ -127,3 +127,22 @@ async def test_people_summary_and_household_history(
     )
     items = (await client.receive_json())["result"]["completions"]
     assert [i["name"] for i in items] == ["Bins"]
+
+
+async def test_subscription_survives_reload(
+    hass: HomeAssistant, entry, hass_ws_client
+) -> None:
+    """Changing the options reloads the entry; open cards keep getting updates."""
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": f"{DOMAIN}/subscribe"})
+    assert (await client.receive_json())["success"]
+    assert (await client.receive_json())["event"]["chores"] == []
+
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    msg = await client.receive_json()
+    assert msg["event"]["chores"] == []
+
+    await create(hass, name="Bins", due_after=1, due_unit="week")
+    msg = await client.receive_json()
+    assert [c["name"] for c in msg["event"]["chores"]] == ["Bins"]

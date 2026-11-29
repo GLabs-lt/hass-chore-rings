@@ -96,6 +96,7 @@ export class ChoreRingsDialog extends LitElement {
 
   protected render() {
     return html`<dialog
+      aria-labelledby="dialog-title"
       @close=${() => this.dispatchEvent(new CustomEvent("dialog-closed", { bubbles: true, composed: true }))}
       @click=${(ev: Event) => ev.target === this._dialog && this.close()}
     >
@@ -106,13 +107,13 @@ export class ChoreRingsDialog extends LitElement {
   private _renderContent() {
     const l = (key: string) => t(this._lang, key);
     if (this.mode === "create") {
-      return html`<h2>${l("action.create")}</h2>
+      return html`<h2 id="dialog-title">${l("action.create")}</h2>
         <chore-rings-form .hass=${this.hass} @form-submit=${this._submit} @form-cancel=${this.close}></chore-rings-form>`;
     }
     const chore = this.chore;
     if (!chore) return html`<p>${l("info.unknown_chore")}</p>`;
     if (this.mode === "edit") {
-      return html`<h2>${l("action.edit")}: ${chore.name}</h2>
+      return html`<h2 id="dialog-title">${l("action.edit")}: ${chore.name}</h2>
         <chore-rings-form
           .hass=${this.hass}
           .chore=${chore}
@@ -145,7 +146,7 @@ export class ChoreRingsDialog extends LitElement {
           @ring-complete=${() => complete(this, hass, chore.chore_id)}
         ></chore-rings-ring>
         <div>
-          <h2>${chore.name}</h2>
+          <h2 id="dialog-title">${chore.name}</h2>
           <div class="status ${status}">${l(`status.${status}`)}</div>
           <div class="hint">${l("info.hold_to_complete")}</div>
         </div>

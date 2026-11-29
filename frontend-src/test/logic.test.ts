@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { undoThen } from "../src/actions";
 import { draftFrom as draftFromChore, draftToData } from "../src/form-data";
 import {
   agendaGroups,
@@ -88,6 +89,33 @@ test("live status crosses thresholds before the server says so", () => {
   const snoozed = chore({ status: "snoozed", snoozed_until: iso(T0 + 10.2 * DAY) });
   assert.equal(liveStatus(snoozed, T0 + 10.1 * DAY), "snoozed");
   assert.equal(liveStatus(snoozed, T0 + 10.3 * DAY), "due");
+});
+
+test("a snooze that ends before the due date goes back to the live status", () => {
+  const early = chore({ status: "snoozed", snoozed_until: iso(T0 + 2 * DAY) });
+  assert.equal(liveStatus(early, T0 + DAY), "snoozed");
+  assert.equal(liveStatus(early, T0 + 3 * DAY), "on_track");
+  assert.equal(liveStatus(early, T0 + 8.5 * DAY), "due_soon");
+  assert.equal(liveStatus(early, T0 + 12 * DAY), "overdue");
+});
+
+test("due today leaves out chores due on an earlier day", () => {
+  // Due yesterday but still inside a three-day grace period: due, not today.
+  const yesterday = chore({
+    chore_id: "y",
+    status: "due",
+    next_due: iso(T0 - DAY),
+    overdue_from: iso(T0 + 2 * DAY),
+  });
+  const today = chore({ chore_id: "t", next_due: iso(T0 + 3_600_000), due_soon_from: iso(T0 - DAY) });
+  assert.deepEqual(bucket([yesterday, today], "due_today", T0).map((c) => c.chore_id), ["t"]);
+});
+
+test("a new chore without a grace period uses the household default", () => {
+  const data = draftToData({ ...draftFromChore(), name: "Bins" });
+  assert.equal("grace_period" in data, false);
+  const withGrace = draftToData({ ...draftFromChore(), name: "Bins", grace_hours: 2 });
+  assert.deepEqual(withGrace.grace_period, { hours: 2 });
 });
 
 test("filters hide scheduled and done chores, apply area, label and attention-only", () => {
@@ -214,4 +242,16 @@ test("tile feature finds the chore by status sensor or chore_id attribute", () =
   assert.equal(choreForEntity([c], "sensor.other", { chore_id: "a" })?.chore_id, "a");
   assert.equal(choreForEntity([c], "sensor.other", {}), undefined);
   assert.equal(choreForEntity([c], undefined), undefined);
+});
+
+test("skip or snooze from the mini menu stops when the undo fails", async () => {
+  const calls: string[] = [];
+  const step = (name: string, ok: boolean) => async () => {
+    calls.push(name);
+    return ok;
+  };
+  assert.equal(await undoThen(step("undo", false), step("skip", true)), false);
+  assert.deepEqual(calls, ["undo"]);
+  assert.equal(await undoThen(step("undo", true), step("skip", true)), true);
+  assert.deepEqual(calls, ["undo", "undo", "skip"]);
 });

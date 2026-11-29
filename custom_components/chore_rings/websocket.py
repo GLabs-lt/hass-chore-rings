@@ -7,9 +7,10 @@ from typing import Any
 from homeassistant.components import websocket_api
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 import voluptuous as vol
 
-from .const import DOMAIN
+from .const import DOMAIN, SIGNAL_UPDATED
 from .coordinator import ChoreManager
 
 
@@ -78,20 +79,26 @@ def ws_list(
 def ws_subscribe(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
 ) -> None:
-    """Send all chores now and again whenever anything changes."""
+    """Send all chores now and again whenever anything changes.
+
+    The subscription follows whichever chore manager is current, so it keeps
+    working when the config entry reloads (after changing its options).
+    """
     if (manager := _manager(hass)) is None:
         connection.send_error(msg["id"], "not_loaded", "Chore Rings is not set up")
         return
 
     @callback
-    def forward() -> None:
+    def forward(current: ChoreManager) -> None:
         connection.send_message(
-            websocket_api.event_message(msg["id"], snapshot(manager))
+            websocket_api.event_message(msg["id"], snapshot(current))
         )
 
-    connection.subscriptions[msg["id"]] = manager.async_add_listener(forward)
+    connection.subscriptions[msg["id"]] = async_dispatcher_connect(
+        hass, SIGNAL_UPDATED, forward
+    )
     connection.send_result(msg["id"])
-    forward()
+    forward(manager)
 
 
 @websocket_api.websocket_command(

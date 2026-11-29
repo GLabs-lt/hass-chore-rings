@@ -52,6 +52,7 @@ export class ChoreRingsSummaryCard extends ChoreCardBase {
           .size=${this.config.ring_size ?? 72}
           .animations=${this.animations}
           .interactive=${false}
+          .tappable=${false}
           .label=${`${this.l("summary.score")}: ${score}%`}
         ></chore-rings-ring>
         <div class="score">

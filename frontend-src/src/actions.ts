@@ -23,6 +23,19 @@ export async function callChore(
   }
 }
 
+/**
+ * Replace a just-logged completion with another action (Skip or Snooze from
+ * the mini menu): undo first, and only go on when the undo worked, so a
+ * failed undo never leaves the chore both completed and skipped or snoozed.
+ */
+export async function undoThen(
+  undoIt: () => Promise<boolean>,
+  then: () => Promise<boolean>,
+): Promise<boolean> {
+  if (!(await undoIt())) return false;
+  return then();
+}
+
 export const complete = (node: HTMLElement, hass: HomeAssistant, chore_id: string) =>
   callChore(node, hass, "complete", { chore_id, source: "card" });
 

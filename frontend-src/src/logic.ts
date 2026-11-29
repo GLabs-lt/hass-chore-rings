@@ -46,16 +46,19 @@ export function liveProgress(chore: Chore, now: number): number {
 
 /** Status at `now`, advancing past thresholds the server will cross later. */
 export function liveStatus(chore: Chore, now: number): Status {
-  if (!LIVE.has(chore.status)) {
-    if (chore.status === "snoozed" && chore.snoozed_until && now >= ms(chore.snoozed_until)) {
-      return now >= ms(chore.overdue_from) ? "overdue" : "due";
-    }
-    return chore.status;
+  let base = chore.status;
+  if (base === "snoozed") {
+    // Once the snooze ends the ring is live again; a snooze can also end
+    // before the chore is due, so work the status out like any other.
+    if (!chore.snoozed_until || now < ms(chore.snoozed_until)) return base;
+    base = "on_track";
+  } else if (!LIVE.has(base)) {
+    return base;
   }
   if (now >= ms(chore.overdue_from)) return "overdue";
   if (now >= ms(chore.next_due)) return "due";
   if (chore.due_soon_from && now >= ms(chore.due_soon_from)) return "due_soon";
-  return chore.status === "overdue" || chore.status === "due" ? chore.status : "on_track";
+  return base === "overdue" || base === "due" ? base : "on_track";
 }
 
 /** Who is responsible for a chore now: its assignee, else all assignees. */
@@ -234,13 +237,17 @@ export function groupByDay<T extends { completed_at: string }>(items: T[]): [str
 
 /** Chores in a summary bucket, computed live like the household sensors. */
 export function bucket(chores: Chore[], key: "overdue" | "due_today" | "due_soon", now: number): Chore[] {
+  const start = new Date(now);
+  start.setHours(0, 0, 0, 0);
   const end = new Date(now);
   end.setHours(24, 0, 0, 0);
   return chores.filter((c) => {
     const status = liveStatus(c, now);
     if (key === "overdue") return status === "overdue";
     if (key === "due_soon") return status === "due_soon";
-    return status !== "overdue" && LIVE_OR_SNOOZED.has(status) && ms(c.next_due) < end.getTime();
+    // Like sensor.chore_rings_due_today: due on today's date, not before.
+    const due = ms(c.next_due);
+    return status !== "overdue" && LIVE_OR_SNOOZED.has(status) && due >= start.getTime() && due < end.getTime();
   });
 }
 

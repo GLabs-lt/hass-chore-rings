@@ -7,7 +7,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { property, query, state } from "lit/decorators.js";
 
-import { callChore, complete, skip, snoozeUntil, undo } from "./actions";
+import { callChore, complete, skip, snoozeUntil, undo, undoThen } from "./actions";
 import "./dialog";
 import type { ChoreRingsDialog, DialogMode } from "./dialog";
 import { liveProgress, liveStatus, overdueBadge } from "./logic";
@@ -139,14 +139,14 @@ export abstract class ChoreCardBase extends LitElement {
     if (!this.hass) return;
     this.menuFor = undefined;
     if (action === "undo") await undo(this, this.hass, chore.chore_id);
-    else if (action === "skip") {
-      // Undo the completion first, then skip the cycle instead.
-      await undo(this, this.hass, chore.chore_id);
-      await skip(this, this.hass, chore.chore_id);
-    } else if (action === "details") this.openDialog("details", chore.chore_id);
+    else if (action === "details") this.openDialog("details", chore.chore_id);
     else {
-      await undo(this, this.hass, chore.chore_id);
-      await snoozeUntil(this, this.hass, chore.chore_id, action.snooze);
+      const hass = this.hass;
+      const id = chore.chore_id;
+      await undoThen(
+        () => undo(this, hass, id),
+        () => (action === "skip" ? skip(this, hass, id) : snoozeUntil(this, hass, id, action.snooze)),
+      );
     }
   }
 

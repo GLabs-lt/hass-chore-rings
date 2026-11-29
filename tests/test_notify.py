@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from datetime import datetime, time, timedelta
 
 from freezegun.api import FrozenDateTimeFactory
@@ -275,9 +276,7 @@ async def test_home_only_waits_for_arrival(
         grace_period={"minutes": 30},
         notifications={"enabled": True, "targets": ["person.anna"]},
     )
-    # Reload so the notifier watches person.anna.
-    assert await hass.config_entries.async_reload(entry.entry_id)
-    await hass.async_block_till_done()
+    # person.anna became a target after setup and is watched straight away.
     await tick(hass, freezer, timedelta(hours=1, seconds=5))
     assert phone == []
     hass.states.async_set(
@@ -426,3 +425,78 @@ def test_quiet_hours_end_is_next_morning() -> None:
     end = quiet_hours_end(now, time(22), time(7))
     assert end is not None
     assert end > now
+
+
+async def test_overdue_reminders_continue_past_full_overflow(
+    hass: HomeAssistant, entry, freezer: FrozenDateTimeFactory, phone
+) -> None:
+    """Reminders and escalation don't depend on the ring still moving.
+
+    An hourly chore with an hour's grace is at 200% the moment it turns
+    overdue, so the manager has no progress refresh left to run.
+    """
+    freezer.move_to(NOON)
+    boss = async_mock_service(hass, "notify", "family")
+    await create(
+        hass,
+        name="Bins",
+        due_after=1,
+        due_unit="hour",
+        grace_period={"hours": 1},
+        notifications={
+            "enabled": True,
+            "targets": [PHONE],
+            "due": False,
+            "overdue_repeat": {"hours": 1},
+            "overdue_max": 2,
+            "escalate_after": 2,
+            "escalation_targets": ["notify.family"],
+        },
+    )
+    await tick(hass, freezer, timedelta(hours=2, seconds=5))
+    assert messages(phone) == ["Bins is overdue"]
+    await tick(hass, freezer, timedelta(hours=1, seconds=5))
+    assert len(phone) == 2
+    await tick(hass, freezer, timedelta(seconds=5))
+    assert messages(boss) == ["Bins is still not done"]
+
+
+async def test_concurrent_checks_send_once(
+    hass: HomeAssistant, entry, freezer: FrozenDateTimeFactory
+) -> None:
+    """A second check while a send is in flight doesn't send it again."""
+    freezer.move_to(NOON)
+    calls: list[ServiceCall] = []
+
+    async def slow(call: ServiceCall) -> None:
+        calls.append(call)
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+
+    hass.services.async_register("notify", "mobile_app_anna_phone", slow)
+    chore_id = await chore(hass)
+    freezer.tick(timedelta(hours=2, seconds=5))
+    manager = entry.runtime_data
+    manager.async_refresh_all()
+    manager.async_refresh_all()
+    await hass.async_block_till_done()
+    assert messages(calls) == ["Time to: Bins"]
+    assert chore_id
+
+
+async def test_weekly_summary_quiet_in_vacation_mode(
+    hass: HomeAssistant, entry: MockConfigEntry, freezer, phone
+) -> None:
+    freezer.move_to("2026-12-06 17:59:30+02:00")  # a Sunday
+    hass.config_entries.async_update_entry(
+        entry,
+        options={
+            **entry.options,
+            CONF_WEEKLY_SUMMARY: True,
+            CONF_DEFAULT_TARGETS: [PHONE],
+        },
+    )
+    await hass.async_block_till_done()
+    await hass.services.async_call(DOMAIN, "pause_all", {}, blocking=True)
+    await tick(hass, freezer, timedelta(minutes=1))
+    assert phone == []

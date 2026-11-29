@@ -139,6 +139,33 @@ async def test_complete_backdated_and_streak(
     assert hass.states.get("sensor.water_plants_status").attributes["streak"] == 1
 
 
+async def test_backdated_before_latest_keeps_schedule(
+    hass: HomeAssistant, plants: str, freezer: FrozenDateTimeFactory
+) -> None:
+    """Logging an older completion afterwards doesn't pull the next due back."""
+    await tick(hass, freezer, timedelta(days=5))
+    await call(hass, "complete", chore_id=plants)
+    before = hass.states.get("sensor.water_plants_status").attributes
+    await call(
+        hass,
+        "complete",
+        chore_id=plants,
+        completed_at=dt_util.utcnow() - timedelta(days=3),
+    )
+    after = hass.states.get("sensor.water_plants_status").attributes
+    assert after["next_due"] == before["next_due"]
+    assert after["last_completed"] == before["last_completed"]
+    assert after["streak"] == before["streak"]
+    response = await hass.services.async_call(
+        DOMAIN,
+        "get_history",
+        {"chore_id": plants},
+        blocking=True,
+        return_response=True,
+    )
+    assert len(response["completions"]) == 2
+
+
 async def test_complete_rejects_future(hass: HomeAssistant, plants: str) -> None:
     with pytest.raises(ServiceValidationError):
         await call(

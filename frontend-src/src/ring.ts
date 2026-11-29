@@ -53,7 +53,10 @@ export class ChoreRingsRing extends LitElement {
   @property({ type: Number }) index = 0;
   @property({ type: Number, attribute: "hold-time" }) holdTime = 500;
   @property({ type: Boolean }) pulse = false;
+  /** Holding completes the chore. */
   @property({ type: Boolean }) interactive = true;
+  /** A tap (or Enter) opens details; off for a ring that is only a picture. */
+  @property({ type: Boolean }) tappable = true;
 
   @state() private _drawn = false;
   @state() private _celebrating = false;
@@ -64,6 +67,7 @@ export class ChoreRingsRing extends LitElement {
   private _pressX = 0;
   private _pressY = 0;
   private _completedByHold = false;
+  private _pressed = false;
   private _celebrateTimer?: number;
 
   /** Play the completion: fill to 100%, show a check, then rewind. */
@@ -121,14 +125,16 @@ export class ChoreRingsRing extends LitElement {
   // --- press handling --------------------------------------------------
 
   private _down(ev: PointerEvent): void {
-    if (!this.interactive || ev.button !== 0) return;
+    if (!this.tappable || ev.button !== 0) return;
     this._pressStart = performance.now();
     this._pressX = ev.clientX;
     this._pressY = ev.clientY;
     this._completedByHold = false;
+    this._pressed = true;
     (ev.currentTarget as Element).setPointerCapture?.(ev.pointerId);
     const circle = this._holdCircle;
-    if (!circle) return;
+    // A finished chore can still be tapped for details, but not held.
+    if (!circle || !this.interactive) return;
     this._hold?.cancel();
     this._hold = circle.animate(
       [
@@ -149,27 +155,29 @@ export class ChoreRingsRing extends LitElement {
   }
 
   private _move(ev: PointerEvent): void {
-    if (!this._hold) return;
+    if (!this._pressed) return;
     if (Math.hypot(ev.clientX - this._pressX, ev.clientY - this._pressY) > MOVE_CANCEL_PX) {
       this._cancel();
     }
   }
 
   private _up(): void {
-    const wasHolding = Boolean(this._hold);
+    const pressed = this._pressed;
     const quick = performance.now() - this._pressStart < TAP_MAX_MS;
     this._cancel();
-    if (wasHolding && quick && !this._completedByHold) {
+    if (pressed && quick && !this._completedByHold) {
       this.dispatchEvent(new CustomEvent("ring-tap", { bubbles: true, composed: true }));
     }
   }
 
   private _cancel(): void {
+    this._pressed = false;
     this._hold?.cancel();
     this._hold = undefined;
   }
 
   private _key(ev: KeyboardEvent): void {
+    if (!this.tappable) return;
     if (ev.key === "Enter" || ev.key === " ") {
       ev.preventDefault();
       this.dispatchEvent(new CustomEvent("ring-tap", { bubbles: true, composed: true }));
@@ -189,10 +197,10 @@ export class ChoreRingsRing extends LitElement {
     const pulse = this.pulse && this.status === "overdue" && this.animations === "full";
     return html`
       <div
-        class="ring ${dim ? "dim" : ""} ${pulse ? "pulse" : ""}"
+        class="ring ${dim ? "dim" : ""} ${pulse ? "pulse" : ""} ${this.tappable ? "" : "static"}"
         style="width:${this.size}px;height:${this.size}px"
-        role="button"
-        tabindex=${this.interactive ? 0 : -1}
+        role=${this.tappable ? "button" : "img"}
+        tabindex=${this.tappable ? 0 : -1}
         aria-label=${this.label}
         @pointerdown=${this._down}
         @pointermove=${this._move}
@@ -265,6 +273,9 @@ export class ChoreRingsRing extends LitElement {
     }
     .ring:focus-visible {
       box-shadow: 0 0 0 2px var(--primary-color, #03a9f4);
+    }
+    .ring.static {
+      cursor: default;
     }
     .ring.dim {
       opacity: 0.5;

@@ -136,7 +136,12 @@ class ChoresTodoList(ChoreRingsEntity, TodoListEntity):
                 if isinstance(item.due, datetime)
                 else self.manager.at_default_time(item.due)
             )
-            if end != chore.end:
+            # The list shows the due date after any snooze; only a due date
+            # the user actually changed moves the deadline.
+            shown = ev.due
+            if not isinstance(item.due, datetime):
+                shown = self.manager.at_default_time(dt_util.as_local(ev.due).date())
+            if end != shown:
                 changes["end"] = end
         if changes:
             await self.manager.async_update_chore(
