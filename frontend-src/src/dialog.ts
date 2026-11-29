@@ -164,6 +164,7 @@ export class ChoreRingsDialog extends LitElement {
         </dd>
         <dt>${l("info.streak")}</dt>
         <dd>${chore.streak}</dd>
+        ${chore.assignees.length ? this._renderAssignee(chore, l) : nothing}
       </dl>
       ${chore.notes ? html`<p class="notes">${chore.notes}</p>` : nothing}
       <div class="actions">
@@ -193,6 +194,31 @@ export class ChoreRingsDialog extends LitElement {
       ${this._snoozing ? this._renderSnooze(chore, l) : nothing}
       ${this._renderHistory(chore, l)}
     `;
+  }
+
+  /** Who is responsible now, with a picker to reassign. */
+  private _renderAssignee(chore: Chore, l: (key: string) => string) {
+    const hass = this.hass!;
+    const reassign = (person: string) =>
+      this._run(
+        callChore(this, hass, "reassign", person ? { chore_id: chore.chore_id, person } : { chore_id: chore.chore_id }),
+      );
+    const label = chore.rotation === "none" ? "" : ` · ${l(`rotation.${chore.rotation}`)}`;
+    return html`<dt>${l("info.assignee")}</dt>
+      <dd>
+        <select
+          aria-label=${l("action.reassign")}
+          @change=${(e: Event) => reassign((e.target as HTMLSelectElement).value)}
+        >
+          ${chore.rotation === "none"
+            ? html`<option value="" ?selected=${!chore.assignee}>${l("info.every_assignee")}</option>`
+            : nothing}
+          ${chore.assignees.map(
+            (p) => html`<option value=${p} ?selected=${chore.assignee === p}>${personName(hass, p)}</option>`,
+          )}
+        </select>
+        <span class="hint">${label}</span>
+      </dd>`;
   }
 
   private _renderSnooze(chore: Chore, l: (key: string) => string) {

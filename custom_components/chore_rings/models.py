@@ -48,6 +48,14 @@ class Priority(StrEnum):
     HIGH = "high"
 
 
+class Rotation(StrEnum):
+    """How a chore with assignees picks who is next."""
+
+    NONE = "none"
+    ROUND_ROBIN = "round_robin"
+    LEAST_RECENT = "least_recent"
+
+
 class Status(StrEnum):
     """Status of a chore, as shown by its status sensor."""
 
@@ -214,6 +222,9 @@ class Chore:
     emoji: str | None = None
     area_id: str | None = None
     labels: list[str] = field(default_factory=list)
+    # person.* entity ids; empty means anyone.
+    assignees: list[str] = field(default_factory=list)
+    rotation: Rotation = Rotation.NONE
     priority: Priority = Priority.NORMAL
     effort: int | None = None
     due_soon_at: float | None = None
@@ -247,6 +258,8 @@ class Chore:
             "emoji": self.emoji,
             "area_id": self.area_id,
             "labels": list(self.labels),
+            "assignees": list(self.assignees),
+            "rotation": self.rotation.value,
             "priority": self.priority.value,
             "effort": self.effort,
             "due_soon_at": self.due_soon_at,
@@ -286,6 +299,8 @@ class Chore:
             emoji=data.get("emoji"),
             area_id=data.get("area_id"),
             labels=list(data.get("labels") or []),
+            assignees=list(data.get("assignees") or []),
+            rotation=Rotation(data.get("rotation", Rotation.NONE.value)),
             priority=Priority(data.get("priority", Priority.NORMAL.value)),
             effort=data.get("effort"),
             due_soon_at=data.get("due_soon_at"),
@@ -319,6 +334,8 @@ class ChoreState:
     due_index: int = 1
     last_completed: datetime | None = None
     last_completed_by: str | None = None
+    # Who is responsible now; None means every assignee (or anyone).
+    assignee: str | None = None
     snoozed_until: datetime | None = None
     paused: bool = False
     paused_at: datetime | None = None
@@ -341,6 +358,7 @@ class ChoreState:
             "due_index": self.due_index,
             "last_completed": _iso(self.last_completed),
             "last_completed_by": self.last_completed_by,
+            "assignee": self.assignee,
             "snoozed_until": _iso(self.snoozed_until),
             "paused": self.paused,
             "paused_at": _iso(self.paused_at),
@@ -367,6 +385,7 @@ class ChoreState:
             due_index=data.get("due_index", 1),
             last_completed=_dt(data.get("last_completed")),
             last_completed_by=data.get("last_completed_by"),
+            assignee=data.get("assignee"),
             snoozed_until=_dt(data.get("snoozed_until")),
             paused=data.get("paused", False),
             paused_at=_dt(data.get("paused_at")),

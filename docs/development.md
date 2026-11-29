@@ -21,7 +21,9 @@ custom_components/chore_rings/   # the integration (what HACS installs)
   frontend.py                    # serves the card bundle and loads it on dashboards
   entity.py                      # shared device and base entities
   notify.py                      # notifier: triggers, quiet hours, buttons, digest
-  sensor.py binary_sensor.py button.py switch.py todo.py
+  statistics.py                  # long-term statistics from completions
+  device_trigger.py              # automation editor triggers on the device
+  sensor.py binary_sensor.py button.py switch.py todo.py calendar.py
   const.py
   manifest.json
   strings.json, translations/
@@ -31,10 +33,9 @@ tests/                           # pytest + pytest-homeassistant-custom-componen
 docs/spec.md                     # product and technical specification
 ```
 
-The remaining modules listed in the spec's "Repo layout" (`calendar.py`,
-`device_trigger.py`) are added as features land.
-They are not created as empty stubs, because hassfest validates some files and
-empty ones would fail.
+Every module in the spec's "Repo layout" now exists. New modules are added
+with the feature that needs them, never as empty stubs, because hassfest
+validates some files and empty ones would fail.
 
 ## How state flows
 

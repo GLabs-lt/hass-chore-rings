@@ -9,7 +9,7 @@ import { customElement, property, state } from "lit/decorators.js";
 
 import { draftFrom, draftToData, type Draft } from "./form-data";
 import { t } from "./localize";
-import type { Chore, HomeAssistant, Unit } from "./types";
+import type { Chore, HomeAssistant, Rotation, Unit } from "./types";
 
 const UNITS: Unit[] = ["hour", "day", "week", "month", "year"];
 
@@ -182,6 +182,7 @@ export class ChoreRingsForm extends LitElement {
           />
         </label>
       </div>
+      ${this._renderAssignees(l)}
       <label>
         ${l("field.priority")}
         <select @change=${(e: Event) => this._set("priority", (e.target as HTMLSelectElement).value as Draft["priority"])}>
@@ -201,7 +202,64 @@ export class ChoreRingsForm extends LitElement {
     `;
   }
 
+  private _renderAssignees(l: (key: string) => string) {
+    const d = this._draft;
+    const people = Object.entries(this.hass?.states ?? {})
+      .filter(([id]) => id.startsWith("person."))
+      .map(([id, s]) => ({ id, name: String(s.attributes.friendly_name ?? id) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (!people.length) return nothing;
+    const toggle = (id: string, on: boolean) => {
+      const next = d.assignees.filter((p) => p !== id);
+      if (on) next.push(id);
+      this._set("assignees", next);
+    };
+    return html`<fieldset>
+        <legend>${l("field.assignees")}</legend>
+        ${people.map(
+          (p) => html`<label class="check">
+            <input
+              type="checkbox"
+              .checked=${d.assignees.includes(p.id)}
+              @change=${(e: Event) => toggle(p.id, (e.target as HTMLInputElement).checked)}
+            />
+            ${p.name}
+          </label>`,
+        )}
+        <div class="hint">${l("info.anyone")}</div>
+      </fieldset>
+      ${d.assignees.length > 1
+        ? html`<label>
+            ${l("field.rotation")}
+            <select @change=${(e: Event) => this._set("rotation", (e.target as HTMLSelectElement).value as Rotation)}>
+              ${(["none", "round_robin", "least_recent"] as const).map(
+                (v) => html`<option value=${v} ?selected=${d.rotation === v}>${l(`rotation.${v}`)}</option>`,
+              )}
+            </select>
+          </label>`
+        : nothing}`;
+  }
+
   static styles = css`
+    fieldset {
+      border: 1px solid var(--divider-color, #e0e0e0);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin: 0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+    }
+    legend {
+      font-size: 13px;
+      color: var(--secondary-text-color);
+      padding: 0 4px;
+    }
+    fieldset .hint {
+      flex-basis: 100%;
+      font-size: 12px;
+      color: var(--secondary-text-color);
+    }
     form {
       display: flex;
       flex-direction: column;

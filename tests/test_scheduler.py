@@ -29,6 +29,7 @@ from custom_components.chore_rings.scheduler import (
     season_boundary,
     state_after_completion,
     state_after_resume,
+    upcoming_dues,
 )
 
 TZ = ZoneInfo("Europe/Vilnius")
@@ -363,3 +364,63 @@ def test_progress_with_zero_span() -> None:
     moment = local(2026, 12, 1)
     assert compute_progress(moment, moment, moment) == 200.0
     assert compute_progress(moment, moment, moment - timedelta(1)) == 0.0
+
+
+# --- calendar projection ------------------------------------------------------
+
+
+def _ev(chore: Chore, state: ChoreState, now: datetime):
+    return evaluate(chore, state, now, DEFAULTS, TZ)
+
+
+def test_upcoming_fixed_interval_month_end_clamps_from_start() -> None:
+    chore = interval_chore(
+        start=local(2027, 1, 31, 9),
+        due_unit=Unit.MONTH,
+        repeat_from=RepeatFrom.FIXED_INTERVAL,
+    )
+    state = initial_state(chore, TZ)
+    ev = _ev(chore, state, local(2027, 2, 1, 9))
+    dues = upcoming_dues(chore, state, ev, local(2027, 6, 1), TZ)
+    assert dues == [
+        local(2027, 2, 28, 9),
+        local(2027, 3, 31, 9),
+        local(2027, 4, 30, 9),
+        local(2027, 5, 31, 9),
+    ]
+
+
+def test_upcoming_last_completion_keeps_time_across_dst() -> None:
+    chore = interval_chore(start=local(2027, 3, 20, 9), due_unit=Unit.WEEK)
+    state = initial_state(chore, TZ)
+    ev = _ev(chore, state, local(2027, 3, 21, 9))
+    dues = upcoming_dues(chore, state, ev, local(2027, 4, 11), TZ)
+    assert [d.astimezone(TZ).hour for d in dues] == [9, 9, 9]
+    assert dues[1] == local(2027, 4, 3, 9)
+
+
+def test_upcoming_skips_out_of_season_and_ends_for_one_offs() -> None:
+    chore = interval_chore(
+        start=local(2027, 3, 1, 9), due_unit=Unit.MONTH, season=Season(4, 5)
+    )
+    state = initial_state(chore, TZ)
+    ev = _ev(chore, state, local(2027, 3, 2, 9))
+    dues = upcoming_dues(chore, state, ev, local(2027, 9, 1), TZ)
+    assert [d.astimezone(TZ).month for d in dues] == [4, 5]
+
+    once = interval_chore(repeats=False)
+    state = initial_state(once, TZ)
+    ev = _ev(once, state, local(2026, 12, 2, 9))
+    assert upcoming_dues(once, state, ev, local(2027, 12, 1), TZ) == [
+        local(2026, 12, 8, 9)
+    ]
+    done = state_after_completion(once, state, local(2026, 12, 3, 9), TZ)
+    ev = _ev(once, done, local(2026, 12, 3, 10))
+    assert upcoming_dues(once, done, ev, local(2027, 12, 1), TZ) == []
+
+
+def test_upcoming_is_capped() -> None:
+    chore = interval_chore(due_unit=Unit.HOUR)
+    state = initial_state(chore, TZ)
+    ev = _ev(chore, state, local(2026, 12, 1, 9, 30))
+    assert len(upcoming_dues(chore, state, ev, local(2027, 12, 1), TZ, 50)) == 50

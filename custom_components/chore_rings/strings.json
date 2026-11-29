@@ -19,7 +19,12 @@
     "digest": "{overdue} overdue, {due_today} due today: {names}",
     "weekly_title": "Chores this week",
     "weekly": "{total} completions ({people}). {late} done late, {overdue} overdue now.",
-    "someone": "Someone"
+    "someone": "Someone",
+    "stat_completions": "{name} completions",
+    "stat_completions_by": "{name} completions by {person}",
+    "stat_days_between": "{name} days between",
+    "stat_overdue_days": "{name} days overdue",
+    "stat_on_time_rate": "{name} on time"
   },
   "config": {
     "step": {
@@ -146,6 +151,14 @@
       },
       "score": {
         "name": "Score"
+      },
+      "chores_due": {
+        "name": "{person} chores due"
+      }
+    },
+    "calendar": {
+      "chores": {
+        "name": "Chores"
       }
     },
     "binary_sensor": {
@@ -254,6 +267,13 @@
         "high": "High"
       }
     },
+    "rotation": {
+      "options": {
+        "none": "None",
+        "round_robin": "Round robin",
+        "least_recent": "Least recent"
+      }
+    },
     "status": {
       "options": {
         "scheduled": "Scheduled",
@@ -266,6 +286,20 @@
         "out_of_season": "Out of season",
         "done": "Done"
       }
+    }
+  },
+  "device_automation": {
+    "trigger_type": {
+      "completed": "Chore completed",
+      "overdue": "Chore became overdue",
+      "due": "Chore became due",
+      "due_soon": "Chore became due soon",
+      "snoozed": "Chore snoozed",
+      "skipped": "Chore skipped",
+      "reassigned": "Chore reassigned"
+    },
+    "extra_fields": {
+      "chore_id": "Chore"
     }
   },
   "services": {
@@ -419,6 +453,14 @@
           "name": "Labels",
           "description": "Labels for filtering in cards."
         },
+        "assignees": {
+          "name": "Assignees",
+          "description": "People responsible for the chore. Empty means anyone."
+        },
+        "rotation": {
+          "name": "Rotation",
+          "description": "None: every assignee is responsible. Round robin: assignees take turns. Least recent: whoever did it longest ago is next."
+        },
         "priority": {
           "name": "Priority",
           "description": "Affects sort order."
@@ -457,7 +499,7 @@
         },
         "notifications": {
           "name": "Notifications",
-          "description": "Notification settings: enabled, targets, window_open, due_soon, due, overdue, overdue_repeat, overdue_max, escalate_after, escalation_targets, completed_by_other and templates (per trigger). On update, only the given keys change."
+          "description": "Notification settings: enabled, targets, window_open, due_soon, due, overdue, overdue_repeat, overdue_max, escalate_after, escalation_targets, completed_by_other and templates (per trigger). Targets can include \"assignee\", which follows the rotation; without targets, a chore with assignees notifies its assignee. On update, only the given keys change."
         }
       }
     },
@@ -525,6 +567,14 @@
           "name": "Labels",
           "description": "Labels for filtering in cards."
         },
+        "assignees": {
+          "name": "Assignees",
+          "description": "People responsible for the chore. Empty means anyone."
+        },
+        "rotation": {
+          "name": "Rotation",
+          "description": "None: every assignee is responsible. Round robin: assignees take turns. Least recent: whoever did it longest ago is next."
+        },
         "priority": {
           "name": "Priority",
           "description": "Affects sort order."
@@ -563,7 +613,7 @@
         },
         "notifications": {
           "name": "Notifications",
-          "description": "Notification settings: enabled, targets, window_open, due_soon, due, overdue, overdue_repeat, overdue_max, escalate_after, escalation_targets, completed_by_other and templates (per trigger). On update, only the given keys change."
+          "description": "Notification settings: enabled, targets, window_open, due_soon, due, overdue, overdue_repeat, overdue_max, escalate_after, escalation_targets, completed_by_other and templates (per trigger). Targets can include \"assignee\", which follows the rotation; without targets, a chore with assignees notifies its assignee. On update, only the given keys change."
         }
       }
     },
@@ -578,6 +628,10 @@
         "entity_id": {
           "name": "Chore entity",
           "description": "Any entity of the chore, such as its status sensor."
+        },
+        "keep_history": {
+          "name": "Keep history",
+          "description": "Keep the chore's long-term statistics. Off deletes them too."
         }
       }
     },
@@ -642,6 +696,50 @@
         "label": {
           "name": "Label",
           "description": "Only chores with any of these labels."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Only chores this person is responsible for now."
+        }
+      }
+    },
+    "reassign": {
+      "name": "Reassign chore",
+      "description": "Makes one person responsible for the chore now. Without a person, every assignee is responsible again.",
+      "fields": {
+        "chore_id": {
+          "name": "Chore ID",
+          "description": "ID of the chore. Use this or an entity of the chore."
+        },
+        "entity_id": {
+          "name": "Chore entity",
+          "description": "Any entity of the chore, such as its status sensor."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Who is responsible now."
+        }
+      }
+    },
+    "get_history": {
+      "name": "Get chore history",
+      "description": "Returns a chore's stored completions and a summary from long-term statistics.",
+      "fields": {
+        "chore_id": {
+          "name": "Chore ID",
+          "description": "ID of the chore. Use this or an entity of the chore."
+        },
+        "entity_id": {
+          "name": "Chore entity",
+          "description": "Any entity of the chore, such as its status sensor."
+        },
+        "since": {
+          "name": "Since",
+          "description": "Only completions from this time on. Defaults to all."
+        },
+        "person": {
+          "name": "Person",
+          "description": "Only completions by this person."
         }
       }
     }

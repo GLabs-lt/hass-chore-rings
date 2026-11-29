@@ -130,6 +130,20 @@ create_chore:
       selector:
         label:
           multiple: true
+    assignees: &assignees
+      selector:
+        entity:
+          domain: person
+          multiple: true
+    rotation: &rotation
+      default: none
+      selector:
+        select:
+          translation_key: rotation
+          options:
+            - none
+            - round_robin
+            - least_recent
     priority: &priority
       default: normal
       selector:
@@ -205,6 +219,8 @@ update_chore:
     emoji: *emoji
     area_id: *area_id
     labels: *labels
+    assignees: *assignees
+    rotation: *rotation
     priority: *priority
     effort: *effort
     due_soon_at: *due_soon_at
@@ -220,6 +236,10 @@ delete_chore:
   fields:
     chore_id: *chore_id
     entity_id: *entity_id
+    keep_history:
+      default: true
+      selector:
+        boolean:
 
 pause:
   fields:
@@ -265,3 +285,22 @@ get_chores:
       selector:
         label:
           multiple: true
+    person: &person
+      selector:
+        entity:
+          domain: person
+
+reassign:
+  fields:
+    chore_id: *chore_id
+    entity_id: *entity_id
+    person: *person
+
+get_history:
+  fields:
+    chore_id: *chore_id
+    entity_id: *entity_id
+    since:
+      selector:
+        datetime:
+    person: *person

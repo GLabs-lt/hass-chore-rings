@@ -62,6 +62,9 @@ class StoreData:
     states: dict[str, ChoreState] = field(default_factory=dict)
     completions: dict[str, list[Completion]] = field(default_factory=dict)
     household: HouseholdState = field(default_factory=HouseholdState)
+    # Per chore: completion totals behind the long-term statistics
+    # ({"total": n, "people": {person: n}}). Missing = not written yet.
+    statistics: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     def as_dict(self) -> dict[str, Any]:
         """Serialise for the store."""
@@ -73,6 +76,7 @@ class StoreData:
                 for cid, items in self.completions.items()
             },
             "household": self.household.as_dict(),
+            "statistics": self.statistics,
         }
 
     @classmethod
@@ -93,6 +97,11 @@ class StoreData:
             states=states,
             completions=completions,
             household=HouseholdState.from_dict(data.get("household", {})),
+            statistics={
+                cid: stats
+                for cid, stats in data.get("statistics", {}).items()
+                if cid in chores
+            },
         )
 
 
@@ -115,7 +124,14 @@ class ChoreRingsStore(Store[dict[str, Any]]):
         old_minor_version: int,
         old_data: dict[str, Any],
     ) -> dict[str, Any]:
-        """Migrate older schemas. Version 1.1 is the first; nothing to do yet."""
+        """Migrate older schemas.
+
+        1.2 adds assignees, rotation and the statistics totals. All are
+        optional with defaults, and chores without totals have their stored
+        completions written to long-term statistics on the next start.
+        """
+        if old_major_version == 1 and old_minor_version < 2:
+            old_data.setdefault("statistics", {})
         return old_data
 
     async def async_load_data(self) -> StoreData:

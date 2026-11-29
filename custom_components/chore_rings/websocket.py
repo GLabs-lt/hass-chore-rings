@@ -30,9 +30,34 @@ def _manager(hass: HomeAssistant) -> ChoreManager | None:
 
 def snapshot(manager: ChoreManager) -> dict[str, Any]:
     """Return every chore with what the cards need to draw and animate it."""
+    people = []
+    for person in manager.people():
+        summary = manager.person_summary(person)
+        state = manager.hass.states.get(person)
+        people.append(
+            {
+                "person": person,
+                "name": state.name if state else person,
+                "picture": state.attributes.get("entity_picture") if state else None,
+                "assigned": summary["assigned"],
+                "due": len(summary["due"]),
+                "overdue": len(summary["overdue"]),
+                "due_today": len(summary["due_today"]),
+                "completed_this_week": summary["completed_this_week"],
+                "streak": summary["streak"],
+            }
+        )
+    counts = manager.counts()
     return {
         "chores": [manager.describe_for_card(cid) for cid in manager.sorted_ids()],
         "household_paused": manager.household_paused,
+        "people": people,
+        "summary": {
+            "score": manager.score(),
+            "overdue": len(counts["overdue"]),
+            "due_today": len(counts["due_today"]),
+            "due_soon": len(counts["due_soon"]),
+        },
     }
 
 
@@ -72,7 +97,8 @@ def ws_subscribe(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): f"{DOMAIN}/history",
-        vol.Required("chore_id"): str,
+        vol.Optional("chore_id"): str,
+        vol.Optional("person"): str,
         vol.Optional("limit", default=50): vol.All(int, vol.Range(min=1, max=500)),
     }
 )
@@ -80,14 +106,26 @@ def ws_subscribe(
 def ws_history(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
 ) -> None:
-    """Return a chore's recent completions, newest first."""
+    """Return recent completions, newest first: of one chore, or of all chores.
+
+    Household-wide items carry the chore's name and emoji, for the history card.
+    """
     if (manager := _manager(hass)) is None:
         connection.send_error(msg["id"], "not_loaded", "Chore Rings is not set up")
         return
-    if not manager.has_chore(msg["chore_id"]):
+    chore_id = msg.get("chore_id")
+    if chore_id is not None and not manager.has_chore(chore_id):
         connection.send_error(msg["id"], "not_found", "Unknown chore")
         return
-    items = manager.completions(msg["chore_id"])[-msg["limit"] :]
-    connection.send_result(
-        msg["id"], {"completions": [c.public_dict() for c in reversed(items)]}
-    )
+    ids = [chore_id] if chore_id else manager.chore_ids
+    items = [c for cid in ids for c in manager.completions(cid)]
+    if person := msg.get("person"):
+        items = [c for c in items if c.completed_by == person]
+    items.sort(key=lambda c: (c.completed_at, c.logged_at), reverse=True)
+    out = []
+    for completion in items[: msg["limit"]]:
+        data = completion.public_dict()
+        chore = manager.chore(completion.chore_id)
+        data |= {"name": chore.name, "emoji": chore.emoji}
+        out.append(data)
+    connection.send_result(msg["id"], {"completions": out})
