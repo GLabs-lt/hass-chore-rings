@@ -100,7 +100,7 @@ export class ChoreRingsDialog extends LitElement {
   protected render() {
     return html`<dialog
       aria-labelledby="dialog-title"
-      @close=${() => this.dispatchEvent(new CustomEvent("dialog-closed", { bubbles: true, composed: true }))}
+      @close=${() => this.dispatchEvent(new CustomEvent("chore-rings-dialog-closed", { bubbles: true, composed: true }))}
       @click=${(ev: Event) => ev.target === this._dialog && this.close()}
     >
       <div class="content">${this._renderContent()}</div>
