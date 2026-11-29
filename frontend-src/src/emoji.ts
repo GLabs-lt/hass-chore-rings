@@ -128,3 +128,26 @@ export function suggestEmoji(name: string): string | null {
   }
   return best?.char ?? null;
 }
+
+/** A grapheme that draws as an emoji: a pictograph, a flag or a keycap. */
+const EMOJI_GRAPHEME = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}{2}|[0-9#*]️?⃣)/u;
+const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+/** Whether `text` is exactly one emoji, including ZWJ sequences and flags. */
+export function isSingleEmoji(text: string): boolean {
+  const parts = [...segmenter.segment(text)];
+  return parts.length === 1 && EMOJI_GRAPHEME.test(parts[0].segment);
+}
+
+/**
+ * Reduce typed or pasted text to one emoji: the last emoji grapheme in it,
+ * so a newly typed emoji replaces the old one and other text is dropped.
+ * Returns "" when there is no emoji.
+ */
+export function singleEmoji(text: string): string {
+  let found = "";
+  for (const { segment } of segmenter.segment(text)) {
+    if (EMOJI_GRAPHEME.test(segment)) found = segment;
+  }
+  return found;
+}

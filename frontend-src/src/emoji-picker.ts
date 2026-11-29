@@ -7,7 +7,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
-import { ALL_EMOJI, EMOJI_GROUPS } from "./emoji";
+import { ALL_EMOJI, EMOJI_GROUPS, singleEmoji } from "./emoji";
 import { t } from "./localize";
 
 @customElement("chore-rings-emoji-picker")
@@ -56,13 +56,17 @@ export class ChoreRingsEmojiPicker extends LitElement {
             <div class="footer">
               <input
                 class="custom"
-                maxlength="8"
                 aria-label=${l("emoji.custom")}
                 placeholder=${l("emoji.custom")}
                 .value=${this._typed}
                 @input=${(e: Event) => {
-                  this._typed = (e.target as HTMLInputElement).value;
-                  this._emit(this._typed.trim());
+                  // Keep a single emoji: drop other text, and let a newly
+                  // typed emoji replace the previous one.
+                  const input = e.target as HTMLInputElement;
+                  const clean = singleEmoji(input.value);
+                  if (input.value !== clean) input.value = clean;
+                  this._typed = clean;
+                  this._emit(clean);
                 }}
                 @keydown=${(e: KeyboardEvent) => {
                   // Enter keeps the typed emoji and closes the picker, not the form.
@@ -118,6 +122,9 @@ export class ChoreRingsEmojiPicker extends LitElement {
       border-radius: 8px;
       border: 1px solid var(--divider-color, #ccc);
       background: var(--card-background-color, #fff);
+      overflow: hidden;
+      white-space: nowrap;
+      padding: 0;
     }
     .placeholder {
       color: var(--secondary-text-color);

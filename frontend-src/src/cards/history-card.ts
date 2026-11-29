@@ -151,6 +151,8 @@ export class ChoreRingsHistoryCard extends ChoreCardBase {
       .emoji {
         width: 1.5em;
         text-align: center;
+        overflow: hidden;
+        white-space: nowrap;
       }
       .text {
         min-width: 0;

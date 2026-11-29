@@ -335,6 +335,9 @@ export class ChoreRingsRing extends LitElement {
     }
     .emoji {
       line-height: 1;
+      max-width: 70%;
+      overflow: hidden;
+      white-space: nowrap;
     }
     .clock {
       position: absolute;

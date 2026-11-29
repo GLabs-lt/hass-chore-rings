@@ -1,5 +1,6 @@
 /** The chore form's draft and its conversion to chore_rings action data. */
 
+import { singleEmoji } from "./emoji";
 import { fromLocalInput, toLocalInput } from "./logic";
 import type { Chore, Rotation, Unit } from "./types";
 
@@ -46,7 +47,7 @@ export function draftFrom(chore?: Chore): Draft {
 function build(draft: Draft): Record<string, unknown> {
   const data: Record<string, unknown> = {
     name: draft.name.trim(),
-    emoji: draft.emoji.trim() || null,
+    emoji: singleEmoji(draft.emoji) || null,
     type: draft.type,
     area_id: draft.area_id || null,
     notes: draft.notes.trim() || null,
