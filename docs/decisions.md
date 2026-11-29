@@ -54,6 +54,11 @@ Format: `D-NNN · date · title`, then **Decision**, **Why** (if known), and
 **Why:** Feedback on v0.5.0: the UI took learning; the emoji was free text and Repeats was hidden.
 **Affects:** spec "Dashboard cards" (Add button), form.ts, emoji.ts, emoji-picker.ts.
 
+### D-012 · 2026-11-29 · Icon and logo ship in the integration
+**Decision:** The icon is a green progress ring with a check mark, with a "Chore Rings" wordmark beside it for the logo. The PNGs (light, `dark_` and `@2x`) live in `custom_components/chore_rings/brand/` and are built by `brand-src/build.py`; no `home-assistant/brands` submission for now.
+**Why:** Home Assistant showed "icon not found"; local brand images work from Home Assistant 2026.3 and need no outside review. The design was picked from three concepts.
+**Affects:** custom_components/chore_rings/brand/, brand-src/, README, docs/development.md, validate.yml.
+
 ---
 
 ## Open questions

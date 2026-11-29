@@ -26,5 +26,3 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # Not listed in home-assistant/brands yet; drop once the logo is submitted.
-          ignore: brands

@@ -380,6 +380,7 @@ Brainstorm ideas (sensor-based chores, kids mode, weather awareness, LLM tools) 
 | Card bundle | Built by a release workflow into `chore_rings.zip` for HACS; not committed |
 | Chore settings | Two types: Interval (start, due after N units, repeats, repeating from) and End date (starts, ends); both with grace period and notifications |
 | Chore form | Name, emoji from a list or typed in, visible Repeats checkbox (on = Interval, off = End date), how often or due date, area; the rest under More options |
+| Icon and logo | Green ring with a check mark, shipped in the integration's `brand/` folder (Home Assistant 2026.3+) |
 
 **Still open:** confirm no other project uses the name "Chore Rings" before the first release.
 
