@@ -8,9 +8,30 @@ A Home Assistant custom integration that tracks household chores as
 "time since last done" progress rings, flags what is overdue, and notifies
 people only when they ask for it.
 
-> **Status: early development.** This repository currently holds the project
-> scaffold only. Nothing is usable yet. See [the spec](docs/spec.md) for what
-> is planned.
+> **Status: early development.** The core engine works: chores, their
+> schedule and status, entities, the Chores to-do list and the actions below.
+> Cards, notifications and household features are in progress. See
+> [the spec](docs/spec.md) for what is planned.
+
+## Quick start
+
+Until the chore form and cards land, create chores with the
+`chore_rings.create_chore` action (Developer tools → Actions):
+
+```yaml
+action: chore_rings.create_chore
+data:
+  name: Water the plants
+  emoji: "🪴"
+  due_after: 3
+  due_unit: day
+```
+
+Complete it from `button.water_the_plants_complete`, by ticking it in the
+**Chores** to-do list, or with `chore_rings.complete`. Other actions: `skip`,
+`snooze`, `undo` (within 10 minutes), `reset`, `update_chore`,
+`delete_chore`, `pause`, `resume`, `pause_all`, `resume_all` and
+`get_chores` (returns data).
 
 ## Planned features
 

@@ -5,15 +5,574 @@
         "title": "Set up Chore Rings",
         "description": "Track household chores as progress rings.",
         "data": {
-          "household_name": "Household name"
+          "household_name": "Household name",
+          "default_due_time": "Default due time"
         },
         "data_description": {
-          "household_name": "Shown on the Chore Rings device."
+          "household_name": "Shown on the Chore Rings device.",
+          "default_due_time": "Time of day used for chores given a date without a time."
+        }
+      },
+      "thresholds": {
+        "title": "Ring thresholds",
+        "description": "When rings turn amber, and how long after due a chore turns overdue.",
+        "data": {
+          "due_soon_at": "Due soon at",
+          "due_soon_before": "Due soon before",
+          "grace_period": "Default grace period"
+        },
+        "data_description": {
+          "due_soon_at": "Share of the interval after which a ring turns due soon.",
+          "due_soon_before": "Optional lead time before due. Whichever threshold comes first wins.",
+          "grace_period": "Time after due before a new chore counts as overdue. Each chore can change it."
         }
       }
     },
     "abort": {
       "single_instance_allowed": "Already configured. Only a single configuration is possible."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Chore Rings settings",
+        "data": {
+          "household_name": "Household name",
+          "default_due_time": "Default due time",
+          "due_soon_at": "Due soon at",
+          "due_soon_before": "Due soon before",
+          "grace_period": "Default grace period",
+          "minimal_entities": "Minimal entities"
+        },
+        "data_description": {
+          "household_name": "Shown on the Chore Rings device.",
+          "default_due_time": "Time of day used for chores given a date without a time.",
+          "due_soon_at": "Share of the interval after which a ring turns due soon.",
+          "due_soon_before": "Optional lead time before due. Whichever threshold comes first wins.",
+          "grace_period": "Time after due before a new chore counts as overdue. Each chore can change it.",
+          "minimal_entities": "Create only the status sensor per chore. Buttons, progress, next due and overdue entities are removed; actions still work."
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "{chore} status",
+        "state": {
+          "scheduled": "Scheduled",
+          "on_track": "On track",
+          "due_soon": "Due soon",
+          "due": "Due",
+          "overdue": "Overdue",
+          "snoozed": "Snoozed",
+          "paused": "Paused",
+          "out_of_season": "Out of season",
+          "done": "Done"
+        }
+      },
+      "progress": {
+        "name": "{chore} progress"
+      },
+      "next_due": {
+        "name": "{chore} next due"
+      },
+      "overdue": {
+        "name": "Overdue"
+      },
+      "due_today": {
+        "name": "Due today"
+      },
+      "due_soon": {
+        "name": "Due soon"
+      },
+      "score": {
+        "name": "Score"
+      }
+    },
+    "binary_sensor": {
+      "overdue": {
+        "name": "{chore} overdue"
+      }
+    },
+    "button": {
+      "complete": {
+        "name": "{chore} complete"
+      },
+      "snooze": {
+        "name": "{chore} snooze"
+      }
+    },
+    "todo": {
+      "chores": {
+        "name": "Chores"
+      }
+    }
+  },
+  "exceptions": {
+    "unknown_chore": {
+      "message": "No chore with ID {chore_id}."
+    },
+    "unknown_entity": {
+      "message": "{entity_id} is not a Chore Rings chore entity."
+    },
+    "chore_required": {
+      "message": "Give a chore ID or an entity of the chore."
+    },
+    "not_loaded": {
+      "message": "Chore Rings is not set up."
+    },
+    "completed_in_future": {
+      "message": "A completion can't be in the future."
+    },
+    "already_done": {
+      "message": "{name} is already done."
+    },
+    "nothing_to_undo": {
+      "message": "{name} has no completion from the last 10 minutes to undo."
+    },
+    "repeating_only": {
+      "message": "{name} doesn't repeat, so this only works on repeating chores."
+    },
+    "snooze_in_past": {
+      "message": "Snooze until a time in the future."
+    },
+    "name_required": {
+      "message": "A chore needs a name."
+    },
+    "interval_required": {
+      "message": "An interval chore needs Due after (1 or more) and a unit."
+    },
+    "end_after_start": {
+      "message": "An end date chore needs an end after its start."
+    },
+    "season_incomplete": {
+      "message": "Give both the first and last month of the season."
+    }
+  },
+  "selector": {
+    "source": {
+      "options": {
+        "card": "Card",
+        "notification": "Notification",
+        "voice": "Voice",
+        "nfc": "NFC tag",
+        "automation": "Automation",
+        "service": "Action",
+        "todo": "To-do list",
+        "button": "Button"
+      }
+    },
+    "chore_type": {
+      "options": {
+        "interval": "Interval",
+        "end_date": "End date"
+      }
+    },
+    "unit": {
+      "options": {
+        "hour": "Hours",
+        "day": "Days",
+        "week": "Weeks",
+        "month": "Months",
+        "year": "Years"
+      }
+    },
+    "repeat_from": {
+      "options": {
+        "last_completion": "Last completion",
+        "fixed_interval": "Fixed interval"
+      }
+    },
+    "priority": {
+      "options": {
+        "low": "Low",
+        "normal": "Normal",
+        "high": "High"
+      }
+    },
+    "status": {
+      "options": {
+        "scheduled": "Scheduled",
+        "on_track": "On track",
+        "due_soon": "Due soon",
+        "due": "Due",
+        "overdue": "Overdue",
+        "snoozed": "Snoozed",
+        "paused": "Paused",
+        "out_of_season": "Out of season",
+        "done": "Done"
+      }
+    }
+  },
+  "services": {
+    "complete": {
+      "name": "Complete chore",
+      "description": "Logs a completion and works out the next due date.",
+      "fields": {
+        "chore_id": {
+          "name": "Chore ID",
+          "description": "ID of the chore. Use this or an entity of the chore."
+        },
+        "entity_id": {
+          "name": "Chore entity",
+          "description": "Any entity of the chore, such as its status sensor."
+        },
+        "completed_by": {
+          "name": "Completed by",
+          "description": "Person who did it. Defaults to the person of the user calling the action."
+        },
+        "completed_at": {
+          "name": "Completed at",
+          "description": "When it was done, for backdating. Defaults to now."
+        },
+        "note": {
+          "name": "Note",
+          "description": "Optional note stored with the completion."
+        },
+        "source": {
+          "name": "Source",
+          "description": "Where the completion came from."
+        }
+      }
+    },
+    "skip": {
+      "name": "Skip chore",
+      "description": "Moves a repeating chore to its next occurrence without logging a completion.",
+      "fields": {
+        "chore_id": {
+          "name": "Chore ID",
+          "description": "ID of the chore. Use this or an entity of the chore."
+        },
+        "entity_id": {
+          "name": "Chore entity",
+          "description": "Any entity of the chore, such as its status sensor."
+        }
+      }
+    },
+    "snooze": {
+      "name": "Snooze chore",
+      "description": "Pushes the due date of the current cycle. Without a duration or time, uses the chore's snooze duration.",
+      "fields": {
+        "chore_id": {
+          "name": "Chore ID",
+          "description": "ID of the chore. Use this or an entity of the chore."
+        },
+        "entity_id": {
+          "name": "Chore entity",
+          "description": "Any entity of the chore, such as its status sensor."
+        },
+        "duration": {
+          "name": "Duration",
+          "description": "How long to snooze for."
+        },
+        "until": {
+          "name": "Until",
+          "description": "Snooze until this time."
+        }
+      }
+    },
+    "undo": {
+      "name": "Undo completion",
+      "description": "Removes the latest completion, within 10 minutes of logging it.",
+      "fields": {
+        "chore_id": {
+          "name": "Chore ID",
+          "description": "ID of the chore. Use this or an entity of the chore."
+        },
+        "entity_id": {
+          "name": "Chore entity",
+          "description": "Any entity of the chore, such as its status sensor."
+        }
+      }
+    },
+    "reset": {
+      "name": "Reset chore",
+      "description": "Sets last completed to now without logging a completion.",
+      "fields": {
+        "chore_id": {
+          "name": "Chore ID",
+          "description": "ID of the chore. Use this or an entity of the chore."
+        },
+        "entity_id": {
+          "name": "Chore entity",
+          "description": "Any entity of the chore, such as its status sensor."
+        }
+      }
+    },
+    "create_chore": {
+      "name": "Create chore",
+      "description": "Adds a chore.",
+      "fields": {
+        "name": {
+          "name": "Name",
+          "description": "What needs doing."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Interval: every N units, or once within N units. End date: between a start and an end."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Interval: when the first interval begins. End date: when the window opens. A date alone uses the default due time."
+        },
+        "due_after": {
+          "name": "Due after",
+          "description": "Interval chores: how many units until the chore is due."
+        },
+        "due_unit": {
+          "name": "Unit",
+          "description": "Unit for Due after."
+        },
+        "repeats": {
+          "name": "Repeats",
+          "description": "Interval chores: off makes a one-off task to finish within the interval."
+        },
+        "repeat_from": {
+          "name": "Repeating from",
+          "description": "Last completion: the next due date counts from when it was done. Fixed interval: it keeps its cadence."
+        },
+        "end": {
+          "name": "End",
+          "description": "End date chores: the deadline. A date alone uses the default due time."
+        },
+        "grace_period": {
+          "name": "Grace period",
+          "description": "Time after due before the chore counts as overdue."
+        },
+        "icon": {
+          "name": "Icon",
+          "description": "Icon for the chore's entities."
+        },
+        "emoji": {
+          "name": "Emoji",
+          "description": "Shown in the centre of the ring."
+        },
+        "area_id": {
+          "name": "Area",
+          "description": "Room the chore belongs to, for grouping and filtering."
+        },
+        "labels": {
+          "name": "Labels",
+          "description": "Labels for filtering in cards."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "Affects sort order."
+        },
+        "effort": {
+          "name": "Effort",
+          "description": "Rough minutes the chore takes."
+        },
+        "due_soon_at": {
+          "name": "Due soon at",
+          "description": "Share of the interval after which the ring turns due soon. Overrides the global threshold."
+        },
+        "due_soon_before": {
+          "name": "Due soon before",
+          "description": "Lead time before due when the ring turns due soon. Overrides the global threshold."
+        },
+        "snooze_duration": {
+          "name": "Snooze duration",
+          "description": "Default duration of the snooze button."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Shown in the details dialog."
+        },
+        "active": {
+          "name": "Active",
+          "description": "Off pauses the chore indefinitely; history is kept."
+        },
+        "season_start": {
+          "name": "Season starts",
+          "description": "First month (1-12) in which the chore is active."
+        },
+        "season_end": {
+          "name": "Season ends",
+          "description": "Last month (1-12) in which the chore is active."
+        }
+      }
+    },
+    "update_chore": {
+      "name": "Update chore",
+      "description": "Changes a chore's settings. Only the fields given change.",
+      "fields": {
+        "chore_id": {
+          "name": "Chore ID",
+          "description": "ID of the chore. Use this or an entity of the chore."
+        },
+        "entity_id": {
+          "name": "Chore entity",
+          "description": "Any entity of the chore, such as its status sensor."
+        },
+        "name": {
+          "name": "Name",
+          "description": "What needs doing."
+        },
+        "type": {
+          "name": "Type",
+          "description": "Interval: every N units, or once within N units. End date: between a start and an end."
+        },
+        "start": {
+          "name": "Start",
+          "description": "Interval: when the first interval begins. End date: when the window opens. A date alone uses the default due time."
+        },
+        "due_after": {
+          "name": "Due after",
+          "description": "Interval chores: how many units until the chore is due."
+        },
+        "due_unit": {
+          "name": "Unit",
+          "description": "Unit for Due after."
+        },
+        "repeats": {
+          "name": "Repeats",
+          "description": "Interval chores: off makes a one-off task to finish within the interval."
+        },
+        "repeat_from": {
+          "name": "Repeating from",
+          "description": "Last completion: the next due date counts from when it was done. Fixed interval: it keeps its cadence."
+        },
+        "end": {
+          "name": "End",
+          "description": "End date chores: the deadline. A date alone uses the default due time."
+        },
+        "grace_period": {
+          "name": "Grace period",
+          "description": "Time after due before the chore counts as overdue."
+        },
+        "icon": {
+          "name": "Icon",
+          "description": "Icon for the chore's entities."
+        },
+        "emoji": {
+          "name": "Emoji",
+          "description": "Shown in the centre of the ring."
+        },
+        "area_id": {
+          "name": "Area",
+          "description": "Room the chore belongs to, for grouping and filtering."
+        },
+        "labels": {
+          "name": "Labels",
+          "description": "Labels for filtering in cards."
+        },
+        "priority": {
+          "name": "Priority",
+          "description": "Affects sort order."
+        },
+        "effort": {
+          "name": "Effort",
+          "description": "Rough minutes the chore takes."
+        },
+        "due_soon_at": {
+          "name": "Due soon at",
+          "description": "Share of the interval after which the ring turns due soon. Overrides the global threshold."
+        },
+        "due_soon_before": {
+          "name": "Due soon before",
+          "description": "Lead time before due when the ring turns due soon. Overrides the global threshold."
+        },
+        "snooze_duration": {
+          "name": "Snooze duration",
+          "description": "Default duration of the snooze button."
+        },
+        "notes": {
+          "name": "Notes",
+          "description": "Shown in the details dialog."
+        },
+        "active": {
+          "name": "Active",
+          "description": "Off pauses the chore indefinitely; history is kept."
+        },
+        "season_start": {
+          "name": "Season starts",
+          "description": "First month (1-12) in which the chore is active."
+        },
+        "season_end": {
+          "name": "Season ends",
+          "description": "Last month (1-12) in which the chore is active."
+        }
+      }
+    },
+    "delete_chore": {
+      "name": "Delete chore",
+      "description": "Removes a chore and its entities.",
+      "fields": {
+        "chore_id": {
+          "name": "Chore ID",
+          "description": "ID of the chore. Use this or an entity of the chore."
+        },
+        "entity_id": {
+          "name": "Chore entity",
+          "description": "Any entity of the chore, such as its status sensor."
+        }
+      }
+    },
+    "pause": {
+      "name": "Pause chore",
+      "description": "Pauses a chore: no alerts, and its timer stops until resumed.",
+      "fields": {
+        "chore_id": {
+          "name": "Chore ID",
+          "description": "ID of the chore. Use this or an entity of the chore."
+        },
+        "entity_id": {
+          "name": "Chore entity",
+          "description": "Any entity of the chore, such as its status sensor."
+        },
+        "until": {
+          "name": "Until",
+          "description": "Resume automatically at this time."
+        }
+      }
+    },
+    "resume": {
+      "name": "Resume chore",
+      "description": "Resumes a paused chore.",
+      "fields": {
+        "chore_id": {
+          "name": "Chore ID",
+          "description": "ID of the chore. Use this or an entity of the chore."
+        },
+        "entity_id": {
+          "name": "Chore entity",
+          "description": "Any entity of the chore, such as its status sensor."
+        }
+      }
+    },
+    "pause_all": {
+      "name": "Pause all chores",
+      "description": "Household vacation mode: freezes every timer and stops alerts.",
+      "fields": {
+        "until": {
+          "name": "Until",
+          "description": "Resume automatically at this time."
+        }
+      }
+    },
+    "resume_all": {
+      "name": "Resume all chores",
+      "description": "Ends household vacation mode."
+    },
+    "get_chores": {
+      "name": "Get chores",
+      "description": "Returns chores with their status, most urgent first.",
+      "fields": {
+        "status": {
+          "name": "Status",
+          "description": "Only chores with these statuses."
+        },
+        "area_id": {
+          "name": "Area",
+          "description": "Only chores in these areas."
+        },
+        "label": {
+          "name": "Label",
+          "description": "Only chores with any of these labels."
+        }
+      }
     }
   }
 }

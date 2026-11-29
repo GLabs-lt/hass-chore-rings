@@ -10,8 +10,15 @@
 
 ```
 custom_components/chore_rings/   # the integration (what HACS installs)
-  __init__.py                    # setup / unload (scaffold)
-  config_flow.py                 # setup flow (scaffold: household name only)
+  __init__.py                    # setup / unload, platforms
+  config_flow.py                 # setup and options flow
+  coordinator.py                 # chore manager: owns all state, timers, events
+  models.py                      # Chore, ChoreState, Completion dataclasses
+  scheduler.py                   # next-due maths, status and progress (pure)
+  store.py                       # persistence + migrations
+  services.py, services.yaml     # chore_rings.* actions
+  entity.py                      # shared device and base entities
+  sensor.py binary_sensor.py button.py todo.py
   const.py
   manifest.json
   strings.json, translations/
@@ -21,11 +28,24 @@ tests/                           # pytest + pytest-homeassistant-custom-componen
 docs/spec.md                     # product and technical specification
 ```
 
-The modules listed in the spec's "Repo layout" (`coordinator.py`, `models.py`,
-`scheduler.py`, `store.py`, `notify.py`, the entity platforms,
-`device_trigger.py`, `services.yaml`) are added as features land. They are not
-created as empty stubs, because hassfest validates some of them (for example
-`services.yaml`) and empty files would fail.
+The remaining modules listed in the spec's "Repo layout" (`notify.py`,
+`switch.py`, `calendar.py`, `device_trigger.py`) are added as features land.
+They are not created as empty stubs, because hassfest validates some files and
+empty ones would fail.
+
+## How state flows
+
+`ChoreManager` (in `coordinator.py`) is the only thing that changes state.
+Actions, buttons and the to-do list call its methods; each one persists the
+store, re-evaluates the chore with `scheduler.evaluate`, updates entities,
+fires `chore_rings_*` events and re-arms that chore's timer.
+
+Each chore has one `async_track_point_in_time` timer, set to the earlier of
+its next status change and its next progress refresh (15 minutes, or 1 minute
+for chores with intervals under a day). Datetimes are stored in UTC; calendar
+steps (days and longer) are worked out in the household time zone so they
+keep their time of day across DST. A midnight timer refreshes day-based
+values, and a time zone change re-evaluates everything.
 
 ## Python setup
 
