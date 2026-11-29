@@ -122,6 +122,8 @@ class Notifier:
         self._unsubs: list[CALLBACK_TYPE] = []
         self._timers: dict[str, CALLBACK_TYPE] = {}
         self._quiet_timer: CALLBACK_TYPE | None = None
+        self._person_unsub: CALLBACK_TYPE | None = None
+        self._watched: list[str] = []
         self._texts: dict[str, str] = {}
 
     @property
@@ -138,11 +140,7 @@ class Notifier:
         self._unsubs.append(
             self.hass.bus.async_listen(NOTIFY_EVENT, self._handle_action)
         )
-        persons = self._watched_persons()
-        if self.settings.home_only and persons:
-            self._unsubs.append(
-                async_track_state_change_event(self.hass, persons, self._handle_person)
-            )
+        self.async_update_watched()
         if (digest := self.settings.digest_time) is not None:
             self._unsubs.append(
                 async_track_time_change(
@@ -172,6 +170,9 @@ class Notifier:
         if self._quiet_timer:
             self._quiet_timer()
             self._quiet_timer = None
+        if self._person_unsub:
+            self._person_unsub()
+            self._person_unsub = None
 
     async def _load_texts(self) -> None:
         language = self.hass.config.language
@@ -231,7 +232,12 @@ class Notifier:
                 continue
             pending.setdefault(trigger, []).append(chore_id)
         for trigger, ids in pending.items():
-            await self._send_trigger(trigger, ids, now)
+            for chore_id in await self._send_trigger(trigger, ids, now):
+                if self.manager.has_chore(chore_id):
+                    # Arm the next reminder, or the escalation it just unlocked.
+                    self._schedule_reminder(
+                        self.manager.chore(chore_id), now, after_send=True
+                    )
 
     def _cycle_key(self, chore_id: str) -> str:
         return f"cycle:{self.manager.evaluation(chore_id).due.isoformat()}"
@@ -311,23 +317,43 @@ class Notifier:
                 state.last_notified = now
         self.manager.async_delay_save()
 
-    def _schedule_reminder(self, chore: Chore, now: datetime) -> None:
-        """Wake up for the next overdue reminder."""
+    def _schedule_reminder(
+        self, chore: Chore, now: datetime, *, after_send: bool = False
+    ) -> None:
+        """Wake up for the next overdue reminder.
+
+        Right after a reminder went out (`after_send`), also wake up straight
+        away when it unlocked the escalation. The chore manager's own timer
+        can't be relied on for either: it stops once the ring is full.
+        """
         if unsub := self._timers.pop(chore.id, None):
             unsub()
         settings = chore.notifications
         if (
             not settings.enabled
             or not settings.overdue
-            or not settings.overdue_repeat
             or self.manager.evaluation(chore.id).status is not Status.OVERDUE
         ):
             return
         last = self.manager.state(chore.id).last_notified
         count = self.overdue_count(chore.id)
-        if last is None or count >= settings.overdue_max:
+        when: datetime | None = None
+        if (
+            last is not None
+            and settings.overdue_repeat
+            and count < settings.overdue_max
+        ):
+            when = last + settings.overdue_repeat
+        if (
+            after_send
+            and settings.escalate_after
+            and count >= settings.escalate_after
+            and Trigger.ESCALATION.value not in self._sent(chore.id)
+        ):
+            when = now
+        if when is None:
             return
-        when = max(last + settings.overdue_repeat, now + timedelta(seconds=1))
+        when = max(when, now + timedelta(seconds=1))
 
         @callback
         def fire(_: datetime) -> None:
@@ -352,8 +378,13 @@ class Notifier:
 
     async def _send_trigger(
         self, trigger: Trigger, chore_ids: list[str], now: datetime
-    ) -> None:
-        """Send one trigger for some chores, grouping those that share targets."""
+    ) -> list[str]:
+        """Send one trigger for some chores, grouping those that share targets.
+
+        Returns the chores it was sent for. Each is marked as sent before the
+        message goes out, so a check running while this one waits on a notify
+        service can't send it a second time.
+        """
         if trigger in (Trigger.DUE, Trigger.DUE_SOON):
             chore_ids = self._with_upcoming(trigger, chore_ids, now)
         by_targets: dict[tuple[str, ...], list[str]] = {}
@@ -365,17 +396,23 @@ class Notifier:
                 else self.targets_for(chore)
             )
             by_targets.setdefault(tuple(sorted(targets)), []).append(chore_id)
+        deliveries: list[tuple[list[str], Resolved]] = []
         for targets, ids in by_targets.items():
             resolved = self.resolve(list(targets))
             if self.settings.home_only and not resolved and targets:
                 # Nobody home: hold until someone arrives.
                 continue
+            for chore_id in ids:
+                self._mark(chore_id, trigger, now)
+            deliveries.append((ids, resolved))
+        sent: list[str] = []
+        for ids, resolved in deliveries:
             if len(ids) == 1:
                 await self._send_one(trigger, ids[0], resolved, now)
             else:
                 await self._send_group(trigger, ids, resolved)
-            for chore_id in ids:
-                self._mark(chore_id, trigger, now)
+            sent.extend(ids)
+        return sent
 
     def _with_upcoming(
         self, trigger: Trigger, chore_ids: list[str], now: datetime
@@ -621,6 +658,25 @@ class Notifier:
                 services.add(f"mobile_app_{slugify(device.name)}")
         return services
 
+    @callback
+    def async_update_watched(self) -> None:
+        """Follow arrivals of every person a notification may wait for.
+
+        Called on setup and whenever chores change, so a person who becomes a
+        target or assignee later is watched too.
+        """
+        persons = self._watched_persons() if self.settings.home_only else []
+        if persons == self._watched:
+            return
+        if self._person_unsub:
+            self._person_unsub()
+            self._person_unsub = None
+        self._watched = persons
+        if persons:
+            self._person_unsub = async_track_state_change_event(
+                self.hass, persons, self._handle_person
+            )
+
     def _watched_persons(self) -> list[str]:
         targets = set(self.settings.default_targets)
         for chore_id in self.manager.chore_ids:
@@ -818,6 +874,8 @@ class Notifier:
         )
 
     async def _handle_weekly(self, now: datetime) -> None:
+        if self.manager.household_paused:
+            return
         if dt_util.as_local(now).weekday() != 6:  # Sunday
             return
         targets = self.settings.digest_targets or self.settings.default_targets

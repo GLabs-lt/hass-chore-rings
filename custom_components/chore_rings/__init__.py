@@ -12,9 +12,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_STARTER_PACKS, DOMAIN
+from .const import CONF_STARTER_PACKS, DOMAIN, SIGNAL_UPDATED
 from .coordinator import ChoreManager
 from .frontend import async_register_cards, async_register_panel, async_remove_panel
 from .packs import pack_chores
@@ -51,15 +52,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: ChoreRingsConfigEntry) -
     await manager.async_setup()
     entry.runtime_data = manager
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     if packs := entry.data.get(CONF_STARTER_PACKS):
         # Starter packs chosen during setup: create them once, then forget them.
         created, _ = await manager.async_import_chores(pack_chores(manager, packs))
         _LOGGER.debug("Created %d starter chores", len(created))
         data = {k: v for k, v in entry.data.items() if k != CONF_STARTER_PACKS}
+        # Before the update listener is added, so this doesn't reload the entry.
         hass.config_entries.async_update_entry(entry, data=data)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     await async_register_panel(hass)
     entry.async_on_unload(lambda: async_remove_panel(hass))
+    # Cards subscribed before a reload get the new manager's chores.
+    async_dispatcher_send(hass, SIGNAL_UPDATED, manager)
     return True
 
 

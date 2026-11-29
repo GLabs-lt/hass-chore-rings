@@ -106,3 +106,35 @@ async def test_rename_and_delete(hass: HomeAssistant, entry) -> None:
     )
     await hass.async_block_till_done()
     assert await items(hass) == []
+
+
+async def test_editing_snoozed_end_date_chore_keeps_deadline(
+    hass: HomeAssistant, entry, freezer: FrozenDateTimeFactory
+) -> None:
+    """The list shows the snoozed due date; saving an item must not make it the end."""
+    freezer.move_to("2026-12-01 09:00:00+02:00")
+    chore = await create(
+        hass,
+        name="Insurance",
+        type="end_date",
+        end="2026-12-03T18:00:00+02:00",
+    )
+    await hass.services.async_call(
+        DOMAIN,
+        "snooze",
+        {"chore_id": chore["chore_id"], "until": "2026-12-05T10:00:00+02:00"},
+        blocking=True,
+    )
+    await hass.services.async_call(
+        "todo",
+        "update_item",
+        {"entity_id": TODO, "item": chore["chore_id"], "rename": "Car insurance"},
+        blocking=True,
+    )
+    await hass.async_block_till_done()
+    manager = entry.runtime_data
+    assert manager.chore(chore["chore_id"]).name == "Car insurance"
+    assert manager.chore(chore["chore_id"]).end.isoformat() == (
+        "2026-12-03T16:00:00+00:00"
+    )
+    assert hass.states.get("sensor.insurance_status").state == "snoozed"

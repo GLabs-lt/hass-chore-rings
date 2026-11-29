@@ -164,6 +164,20 @@ STARTER_SCHEMA = vol.Schema(
 )
 
 
+def with_cleared(schema: vol.Schema, user_input: dict[str, Any]) -> dict[str, Any]:
+    """Return the input with every optional field the user left empty set to None.
+
+    A cleared field is simply missing from the input. Storing None keeps it
+    cleared, instead of falling back to the default (or, in the options, to
+    the value chosen at setup).
+    """
+    out = dict(user_input)
+    for key in schema.schema:
+        if isinstance(key, vol.Optional) and str(key) not in out:
+            out[str(key)] = None
+    return out
+
+
 class ChoreRingsConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle the config flow for Chore Rings."""
 
@@ -193,7 +207,7 @@ class ChoreRingsConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Ring thresholds and the default grace period."""
         if user_input is not None:
-            self._data.update(user_input)
+            self._data.update(with_cleared(thresholds_schema({}), user_input))
             return await self.async_step_notifications()
         return self.async_show_form(
             step_id="thresholds", data_schema=thresholds_schema({})
@@ -204,7 +218,7 @@ class ChoreRingsConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """Quiet hours, default notification targets and the digest."""
         if user_input is not None:
-            self._data.update(user_input)
+            self._data.update(with_cleared(notifications_schema({}), user_input))
             return await self.async_step_starter()
         return self.async_show_form(
             step_id="notifications", data_schema=notifications_schema({})
@@ -228,8 +242,6 @@ class ChoreRingsOptionsFlow(OptionsFlow):
     ) -> ConfigFlowResult:
         """Show every global setting on one form."""
         current = {**self.config_entry.data, **self.config_entry.options}
-        if user_input is not None:
-            return self.async_create_entry(data=user_input)
         schema = household_schema(current).extend(thresholds_schema(current).schema)
         schema = schema.extend(notifications_schema(current).schema)
         schema = schema.extend(
@@ -240,4 +252,6 @@ class ChoreRingsOptionsFlow(OptionsFlow):
                 ): selector.BooleanSelector()
             }
         )
+        if user_input is not None:
+            return self.async_create_entry(data=with_cleared(schema, user_input))
         return self.async_show_form(step_id="init", data_schema=schema)

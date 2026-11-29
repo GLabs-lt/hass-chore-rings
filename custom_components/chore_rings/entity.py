@@ -30,7 +30,9 @@ def device_info(entry: ConfigEntry) -> DeviceInfo:
         identifiers={(DOMAIN, entry.entry_id)},
         name=NAME,
         manufacturer=NAME,
-        model=entry.data.get(CONF_HOUSEHOLD_NAME, DEFAULT_HOUSEHOLD_NAME),
+        model={**entry.data, **entry.options}.get(
+            CONF_HOUSEHOLD_NAME, DEFAULT_HOUSEHOLD_NAME
+        ),
         entry_type=DeviceEntryType.SERVICE,
     )
 

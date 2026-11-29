@@ -60,7 +60,9 @@ from .const import (
     EVENT_SNOOZED,
     EVENT_STATUS_CHANGED,
     MAX_COMPLETIONS_PER_CHORE,
+    MAX_PROGRESS,
     SIGNAL_CHORE_ADDED,
+    SIGNAL_UPDATED,
     UNDO_WINDOW,
 )
 from .models import (
@@ -517,6 +519,7 @@ class ChoreManager:
                 update()
         for update in list(self._listeners.get(None, [])):
             update()
+        async_dispatcher_send(self.hass, SIGNAL_UPDATED, self)
 
     # ------------------------------------------------------------------
     # Changes
@@ -539,6 +542,7 @@ class ChoreManager:
         self._data.states[chore.id] = state
         await self._save()
         self._refresh([chore.id], announce=False)
+        self._chores_changed()
         async_dispatcher_send(self.hass, SIGNAL_CHORE_ADDED, chore.id)
         self._fire(EVENT_CREATED, {"chore_id": chore.id, "name": chore.name}, context)
         return chore
@@ -578,6 +582,7 @@ class ChoreManager:
                 state.assignee = _first_assignee(chore)
         await self._save()
         self._refresh([chore_id])
+        self._chores_changed()
         return chore
 
     async def async_delete_chore(
@@ -608,6 +613,7 @@ class ChoreManager:
                 registry.async_remove(entity.entity_id)
         self._listeners.pop(chore_id, None)
         self._notify([])
+        self._chores_changed()
         self._fire(EVENT_DELETED, {"chore_id": chore_id, "name": chore.name}, context)
 
     async def async_complete(
@@ -653,15 +659,19 @@ class ChoreManager:
             was_overdue_by=overdue_by,
             previous_state=state.as_dict(),
         )
-        new_state = state_after_completion(chore, state, when, self.tz)
-        if state.last_completed is None or when >= state.last_completed:
-            new_state.last_completed = when
-            new_state.last_completed_by = completed_by
-        new_state.streak = 0 if overdue_by > 0 else state.streak + 1
-        new_state.last_skipped = None
         items = self._data.completions.setdefault(chore_id, [])
         items.append(completion)
-        new_state.assignee = next_assignee(chore, state.assignee, items)
+        if state.last_completed is not None and when < state.last_completed:
+            # Logged late, from before the latest completion: it goes into the
+            # history, but the schedule, streak and rotation stay as they are.
+            new_state = state.copy()
+        else:
+            new_state = state_after_completion(chore, state, when, self.tz)
+            new_state.last_completed = when
+            new_state.last_completed_by = completed_by
+            new_state.streak = 0 if overdue_by > 0 else state.streak + 1
+            new_state.last_skipped = None
+            new_state.assignee = next_assignee(chore, state.assignee, items)
         self._data.states[chore_id] = new_state
         self.statistics.record(chore_id, completion)
         del items[:-MAX_COMPLETIONS_PER_CHORE]
@@ -938,6 +948,12 @@ class ChoreManager:
         self._delay_save()
 
     @callback
+    def _chores_changed(self) -> None:
+        """Let the notifier follow new targets and assignees."""
+        if self.notifier is not None:
+            self.notifier.async_update_watched()
+
+    @callback
     def async_refresh_all(self) -> None:
         """Re-evaluate every chore now, so a summary never reads stale status."""
         self._refresh(self.chore_ids)
@@ -1017,7 +1033,7 @@ class ChoreManager:
     def _schedule(self, chore_id: str, ev: Evaluation, now: datetime) -> None:
         self._cancel_timer(chore_id)
         candidates = [t for t in (ev.next_change,) if t is not None]
-        if ev.progress_step is not None and ev.progress < 200:
+        if ev.progress_step is not None and ev.progress < MAX_PROGRESS:
             candidates.append(now + ev.progress_step)
         if not candidates:
             return

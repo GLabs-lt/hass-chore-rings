@@ -51,6 +51,9 @@ STORAGE_MINOR_VERSION: Final = 2
 
 # Dispatcher signals
 SIGNAL_CHORE_ADDED: Final = f"{DOMAIN}_chore_added"
+# Sent with the chore manager whenever anything changed, and once it is set
+# up, so card subscriptions carry on across reloads of the config entry.
+SIGNAL_UPDATED: Final = f"{DOMAIN}_updated"
 
 # Events fired on the bus
 EVENT_COMPLETED: Final = f"{DOMAIN}_completed"
