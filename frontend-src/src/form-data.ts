@@ -74,6 +74,8 @@ export function draftToData(draft: Draft, original?: Chore): Record<string, unkn
   const data = build(draft);
   if (!original) {
     for (const key of Object.keys(data)) if (data[key] === null) delete data[key];
+    // No grace period entered: let the household's default grace period apply.
+    if (!draft.grace_hours) delete data.grace_period;
     if (!draft.assignees.length) {
       delete data.assignees;
       delete data.rotation;

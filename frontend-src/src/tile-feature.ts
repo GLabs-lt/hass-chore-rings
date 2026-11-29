@@ -104,6 +104,7 @@ export class ChoreRingsCompleteFeature extends LitElement {
         .size=${28}
         .animations=${resolveAnimations(undefined)}
         .interactive=${false}
+        .tappable=${false}
         .label=${`${chore.name}: ${l(`status.${status}`)}`}
       ></chore-rings-ring>
       <span class="when">${when}</span>
