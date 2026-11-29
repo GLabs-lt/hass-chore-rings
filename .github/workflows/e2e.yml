@@ -78,6 +78,12 @@ jobs:
         working-directory: e2e
         run: npx playwright test
 
+      - name: Show Home Assistant errors
+        if: failure()
+        run: |
+          grep -n -A25 -E "ERROR|Traceback" e2e/.ha-config/home-assistant.log \
+            | grep -v -E "metno|radios|google_translate" | tail -300 || true
+
       - name: Upload report, traces and the Home Assistant log
         if: failure()
         uses: actions/upload-artifact@v7
