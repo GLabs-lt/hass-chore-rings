@@ -1,5 +1,7 @@
 # Chore Rings
 
+<img src="https://raw.githubusercontent.com/GLabs-lt/hass-chore-rings/main/custom_components/chore_rings/brand/icon.png" alt="Chore Rings icon" width="96" align="right">
+
 [![Validate](https://github.com/GLabs-lt/hass-chore-rings/actions/workflows/validate.yml/badge.svg)](https://github.com/GLabs-lt/hass-chore-rings/actions/workflows/validate.yml)
 [![CI](https://github.com/GLabs-lt/hass-chore-rings/actions/workflows/ci.yml/badge.svg)](https://github.com/GLabs-lt/hass-chore-rings/actions/workflows/ci.yml)
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
