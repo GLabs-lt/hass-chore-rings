@@ -29,8 +29,7 @@ async def async_register_cards(hass: HomeAssistant) -> str | None:
         return hass.data[DATA_REGISTERED]
     if not await hass.async_add_executor_job(BUNDLE.is_file):
         _LOGGER.warning(
-            "Card bundle %s is missing; build it with `npm run build` in "
-            "frontend-src/",
+            "Card bundle %s is missing; build it with `npm run build` in frontend-src/",
             BUNDLE,
         )
         return None
