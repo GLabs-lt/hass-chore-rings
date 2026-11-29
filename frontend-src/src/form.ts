@@ -1,0 +1,282 @@
+/**
+ * <chore-rings-form>: create or edit a chore. The quick form asks for name,
+ * emoji, type, due after or end date, and area; "More options" shows the rest.
+ * Emits `form-submit` with fields named as the chore_rings actions expect.
+ */
+
+import { LitElement, css, html, nothing } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+
+import { draftFrom, draftToData, type Draft } from "./form-data";
+import { t } from "./localize";
+import type { Chore, HomeAssistant, Unit } from "./types";
+
+const UNITS: Unit[] = ["hour", "day", "week", "month", "year"];
+
+@customElement("chore-rings-form")
+export class ChoreRingsForm extends LitElement {
+  @property({ attribute: false }) hass?: HomeAssistant;
+  @property({ attribute: false }) chore?: Chore;
+  @state() private _draft: Draft = draftFrom();
+  @state() private _more = false;
+
+  protected willUpdate(changed: Map<string, unknown>): void {
+    if (changed.has("chore")) {
+      this._draft = draftFrom(this.chore);
+      this._more = Boolean(this.chore);
+    }
+  }
+
+  private get _lang(): string {
+    return this.hass?.locale?.language ?? this.hass?.language ?? "en";
+  }
+
+  private _set<K extends keyof Draft>(key: K, value: Draft[K]): void {
+    this._draft = { ...this._draft, [key]: value };
+  }
+
+  private _submit(ev: Event): void {
+    ev.preventDefault();
+    if (!this._draft.name.trim()) return;
+    if (this._draft.type === "end_date" && !this._draft.end) return;
+    this.dispatchEvent(
+      new CustomEvent("form-submit", {
+        detail: draftToData(this._draft, this.chore),
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  }
+
+  protected render() {
+    const l = (key: string) => t(this._lang, key);
+    const d = this._draft;
+    const areas = Object.values(this.hass?.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
+    return html`<form @submit=${this._submit}>
+      <div class="row">
+        <label class="grow">
+          ${l("field.name")}
+          <input
+            required
+            .value=${d.name}
+            @input=${(e: Event) => this._set("name", (e.target as HTMLInputElement).value)}
+          />
+        </label>
+        <label class="narrow">
+          ${l("field.emoji")}
+          <input
+            maxlength="8"
+            .value=${d.emoji}
+            @input=${(e: Event) => this._set("emoji", (e.target as HTMLInputElement).value)}
+          />
+        </label>
+      </div>
+      <label>
+        ${l("field.type")}
+        <select @change=${(e: Event) => this._set("type", (e.target as HTMLSelectElement).value as Draft["type"])}>
+          ${(["interval", "end_date"] as const).map(
+            (v) => html`<option value=${v} ?selected=${d.type === v}>${l(`type.${v}`)}</option>`,
+          )}
+        </select>
+      </label>
+      ${d.type === "interval"
+        ? html`<div class="row">
+            <label class="grow">
+              ${l("field.due_after")}
+              <input
+                type="number"
+                min="1"
+                required
+                .value=${String(d.due_after)}
+                @input=${(e: Event) => this._set("due_after", Number((e.target as HTMLInputElement).value))}
+              />
+            </label>
+            <label class="grow">
+              ${l("field.unit")}
+              <select @change=${(e: Event) => this._set("due_unit", (e.target as HTMLSelectElement).value as Unit)}>
+                ${UNITS.map((u) => html`<option value=${u} ?selected=${d.due_unit === u}>${l(`unit.${u}`)}</option>`)}
+              </select>
+            </label>
+          </div>`
+        : html`<label>
+            ${l("field.end")}
+            <input
+              type="datetime-local"
+              required
+              .value=${d.end}
+              @input=${(e: Event) => this._set("end", (e.target as HTMLInputElement).value)}
+            />
+          </label>`}
+      <label>
+        ${l("field.area")}
+        <select @change=${(e: Event) => this._set("area_id", (e.target as HTMLSelectElement).value)}>
+          <option value="" ?selected=${!d.area_id}>${l("info.no_area")}</option>
+          ${areas.map((a) => html`<option value=${a.area_id} ?selected=${d.area_id === a.area_id}>${a.name}</option>`)}
+        </select>
+      </label>
+      <button type="button" class="link" @click=${() => (this._more = !this._more)}>
+        ${this._more ? l("action.less") : l("action.more")}
+      </button>
+      ${this._more ? this._renderMore(l) : nothing}
+      <div class="buttons">
+        <button type="button" @click=${() => this.dispatchEvent(new CustomEvent("form-cancel", { bubbles: true, composed: true }))}>
+          ${l("action.cancel")}
+        </button>
+        <button type="submit" class="primary">${this.chore ? l("action.save") : l("action.create")}</button>
+      </div>
+    </form>`;
+  }
+
+  private _renderMore(l: (key: string) => string) {
+    const d = this._draft;
+    return html`
+      <label>
+        ${l("field.start")}
+        <input
+          type="datetime-local"
+          .value=${d.start}
+          @input=${(e: Event) => this._set("start", (e.target as HTMLInputElement).value)}
+        />
+      </label>
+      ${d.type === "interval"
+        ? html`<label class="check">
+              <input
+                type="checkbox"
+                .checked=${d.repeats}
+                @change=${(e: Event) => this._set("repeats", (e.target as HTMLInputElement).checked)}
+              />
+              ${l("field.repeats")}
+            </label>
+            ${d.repeats
+              ? html`<label>
+                  ${l("field.repeat_from")}
+                  <select
+                    @change=${(e: Event) =>
+                      this._set("repeat_from", (e.target as HTMLSelectElement).value as Draft["repeat_from"])}
+                  >
+                    ${(["last_completion", "fixed_interval"] as const).map(
+                      (v) => html`<option value=${v} ?selected=${d.repeat_from === v}>${l(`repeat_from.${v}`)}</option>`,
+                    )}
+                  </select>
+                </label>`
+              : nothing}`
+        : nothing}
+      <div class="row">
+        <label class="grow">
+          ${l("field.grace_period")}
+          <input
+            type="number"
+            min="0"
+            step="any"
+            .value=${String(d.grace_hours)}
+            @input=${(e: Event) => this._set("grace_hours", Number((e.target as HTMLInputElement).value))}
+          />
+        </label>
+        <label class="grow">
+          ${l("field.effort")}
+          <input
+            type="number"
+            min="1"
+            .value=${d.effort}
+            @input=${(e: Event) => this._set("effort", (e.target as HTMLInputElement).value)}
+          />
+        </label>
+      </div>
+      <label>
+        ${l("field.priority")}
+        <select @change=${(e: Event) => this._set("priority", (e.target as HTMLSelectElement).value as Draft["priority"])}>
+          ${(["low", "normal", "high"] as const).map(
+            (v) => html`<option value=${v} ?selected=${d.priority === v}>${l(`priority.${v}`)}</option>`,
+          )}
+        </select>
+      </label>
+      <label>
+        ${l("field.notes")}
+        <textarea
+          rows="3"
+          .value=${d.notes}
+          @input=${(e: Event) => this._set("notes", (e.target as HTMLTextAreaElement).value)}
+        ></textarea>
+      </label>
+    `;
+  }
+
+  static styles = css`
+    form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .row {
+      display: flex;
+      gap: 12px;
+    }
+    .grow {
+      flex: 1;
+    }
+    .narrow {
+      width: 5em;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 13px;
+      color: var(--secondary-text-color);
+    }
+    label.check {
+      flex-direction: row;
+      align-items: center;
+      gap: 8px;
+      color: var(--primary-text-color);
+    }
+    input,
+    select,
+    textarea {
+      font: inherit;
+      font-size: 15px;
+      padding: 8px;
+      border-radius: 8px;
+      border: 1px solid var(--divider-color, #ccc);
+      background: var(--card-background-color, #fff);
+      color: var(--primary-text-color);
+    }
+    input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+    }
+    .link {
+      align-self: flex-start;
+      border: none;
+      background: none;
+      padding: 0;
+      color: var(--primary-color, #03a9f4);
+      cursor: pointer;
+      font: inherit;
+    }
+    .buttons {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+    .buttons button {
+      font: inherit;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      background: var(--secondary-background-color, #eee);
+      color: var(--primary-text-color);
+    }
+    .buttons .primary {
+      background: var(--primary-color, #03a9f4);
+      color: var(--text-primary-color, #fff);
+    }
+  `;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "chore-rings-form": ChoreRingsForm;
+  }
+}

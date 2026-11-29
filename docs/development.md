@@ -17,12 +17,14 @@ custom_components/chore_rings/   # the integration (what HACS installs)
   scheduler.py                   # next-due maths, status and progress (pure)
   store.py                       # persistence + migrations
   services.py, services.yaml     # chore_rings.* actions
+  websocket.py                   # chore_rings/list, /subscribe, /history for the cards
+  frontend.py                    # serves the card bundle and loads it on dashboards
   entity.py                      # shared device and base entities
   sensor.py binary_sensor.py button.py todo.py
   const.py
   manifest.json
   strings.json, translations/
-  frontend/                      # built card bundle lands here (git-ignored for now)
+  frontend/                      # built card bundle (committed; CI checks it is current)
 frontend-src/                    # Lit + TypeScript cards, built with esbuild
 tests/                           # pytest + pytest-homeassistant-custom-component
 docs/spec.md                     # product and technical specification
@@ -88,11 +90,21 @@ logger:
 cd frontend-src
 npm install
 npm run watch      # rebuilds custom_components/chore_rings/frontend/chore-rings-cards.js
+npm test           # unit tests for the DOM-free logic (node --test)
 ```
 
-The built bundle is git-ignored for now. Before the first release we need to
-decide between committing the bundle or building it in a release workflow and
-attaching a zip for HACS (`zip_release` in `hacs.json`).
+Commit the rebuilt bundle with any card change; CI fails if it doesn't match
+the source.
+
+Layout of `frontend-src/src/`:
+
+- `logic.ts`: live progress/status, filters, sorting, agenda groups (pure, tested)
+- `store.ts`: one shared `chore_rings/subscribe` subscription per connection
+- `ring.ts`: the ring element and its animations (stroke-dashoffset, colour, opacity)
+- `base.ts`: shared card behaviour (30 s clock paused off screen, mini menu, dialog)
+- `cards/`: the cards; `dialog.ts`, `form.ts`, `menu.ts`: details, chore form, mini menu
+- `editor.ts`: visual card editors on `<ha-form>`
+- `localize.ts`: card UI text
 
 ## CI
 

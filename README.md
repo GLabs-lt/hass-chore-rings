@@ -8,15 +8,38 @@ A Home Assistant custom integration that tracks household chores as
 "time since last done" progress rings, flags what is overdue, and notifies
 people only when they ask for it.
 
-> **Status: early development.** The core engine works: chores, their
-> schedule and status, entities, the Chores to-do list and the actions below.
-> Cards, notifications and household features are in progress. See
+> **Status: early development.** The core engine and the dashboard cards
+> work. Notifications and household features are in progress. See
 > [the spec](docs/spec.md) for what is planned.
 
-## Quick start
+## Cards
 
-Until the chore form and cards land, create chores with the
-`chore_rings.create_chore` action (Developer tools → Actions):
+The cards are loaded automatically; add them from the dashboard's card picker
+(search "Chore Rings") and set them up in the visual editor.
+
+| Card | Shows |
+|---|---|
+| `custom:chore-rings-card` | One chore: big ring, next due, who did it last |
+| `custom:chore-rings-grid-card` | Rings for a filter (area, label, status, chores), grouped by area |
+| `custom:chore-rings-agenda-card` | Overdue / Today / This week / Later list with small rings |
+
+**Hold** a ring to complete the chore; a menu then offers Undo, Snooze, Skip
+and Details. **Tap** a ring for details: history, notes, snooze, skip, pause,
+edit and delete. In the agenda, **swipe right** to complete and **left** to
+snooze. The **+** button adds a chore.
+
+```yaml
+type: custom:chore-rings-grid-card
+title: Needs attention
+hide_on_track: true
+area: [kitchen]
+animations: full   # full | reduced | off (reduced is automatic when the OS asks)
+```
+
+## Quick start without cards
+
+Chores can also be created with the `chore_rings.create_chore` action
+(Developer tools → Actions):
 
 ```yaml
 action: chore_rings.create_chore

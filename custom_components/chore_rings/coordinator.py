@@ -66,6 +66,8 @@ from .scheduler import (
     Evaluation,
     Thresholds,
     add_interval,
+    due_soon_time,
+    effective_thresholds,
     evaluate,
     first_occurrence_after,
     initial_state,
@@ -320,6 +322,57 @@ class ChoreManager:
             "grace_period": chore.grace_period.total_seconds(),
         }
 
+    def describe_for_card(self, chore_id: str) -> dict[str, Any]:
+        """Return `describe` plus what the cards need to animate on their own.
+
+        The cards recompute progress every 30 s from `cycle_start` and
+        `next_due`, and the status from `due_soon_from` and `overdue_from`, so
+        no extra sensor updates are needed.
+        """
+        chore = self._data.chores[chore_id]
+        state = self._data.states[chore_id]
+        ev = self._evals[chore_id]
+        info = self.describe(chore_id)
+        thresholds = effective_thresholds(chore, self.settings.thresholds)
+        soon = due_soon_time(state.cycle_start, ev.due, thresholds)
+        latest = (self._data.completions.get(chore_id) or [None])[-1]
+        undo_until = None
+        if latest is not None and latest.previous_state is not None:
+            until = latest.logged_at + UNDO_WINDOW
+            if until > dt_util.utcnow():
+                undo_until = until.isoformat()
+        registry = er.async_get(self.hass)
+        status_entity = registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{chore_id}_status"
+        )
+        info |= {
+            "start": chore.start.isoformat(),
+            "end": chore.end.isoformat() if chore.end else None,
+            "due_after": chore.due_every,
+            "due_unit": chore.due_unit.value if chore.due_unit else None,
+            "repeats": chore.repeats,
+            "repeat_from": chore.repeat_from.value,
+            "active": chore.active,
+            "paused": state.paused,
+            "due_soon_from": soon.isoformat() if soon else None,
+            "overdue_from": (ev.due + chore.grace_period).isoformat(),
+            "due_soon_at": chore.due_soon_at,
+            "due_soon_before": (
+                chore.due_soon_before.total_seconds() if chore.due_soon_before else None
+            ),
+            "snooze_duration": (
+                chore.snooze_duration or DEFAULT_SNOOZE
+            ).total_seconds(),
+            "season": (
+                [chore.season.start_month, chore.season.end_month]
+                if chore.season
+                else None
+            ),
+            "undo_until": undo_until,
+            "entity_id": status_entity,
+        }
+        return info
+
     # ------------------------------------------------------------------
     # Listeners
 
@@ -332,7 +385,9 @@ class ChoreManager:
 
         @callback
         def remove() -> None:
-            self._listeners[chore_id].remove(update)
+            listeners = self._listeners.get(chore_id, [])
+            if update in listeners:
+                listeners.remove(update)
 
         return remove
 

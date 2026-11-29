@@ -14,7 +14,9 @@ from homeassistant.helpers.typing import ConfigType
 
 from .const import DOMAIN
 from .coordinator import ChoreManager
+from .frontend import async_register_cards
 from .services import async_setup_services
+from .websocket import async_setup_websocket
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -29,8 +31,10 @@ type ChoreRingsConfigEntry = ConfigEntry[ChoreManager]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Register the integration's actions."""
+    """Register the integration's actions, websocket commands and cards."""
     async_setup_services(hass)
+    async_setup_websocket(hass)
+    await async_register_cards(hass)
     return True
 
 
