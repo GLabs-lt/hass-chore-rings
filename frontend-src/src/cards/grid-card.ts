@@ -52,9 +52,7 @@ export class ChoreRingsGridCard extends ChoreCardBase {
         : nothing;
     let body;
     if (!chores.length) {
-      body = html`<div class="empty">
-        ${this.config.hide_on_track ? this.l("info.all_done") : this.l("info.no_chores")}
-      </div>`;
+      body = this.renderEmpty();
     } else if (grouped) {
       body = [...groupByArea(chores)].map(
         ([area, list]) => html`<section>

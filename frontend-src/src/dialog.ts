@@ -32,6 +32,7 @@ export class ChoreRingsDialog extends LitElement {
   @state() private _history?: Completion[];
   @state() private _snoozing = false;
   @state() private _confirmDelete = false;
+  @state() private _moreActions = false;
   @state() private _customSnooze = "";
   @query("dialog") private _dialog?: HTMLDialogElement;
 
@@ -43,6 +44,7 @@ export class ChoreRingsDialog extends LitElement {
     this.mode = mode;
     this._snoozing = false;
     this._confirmDelete = false;
+    this._moreActions = false;
     this._history = undefined;
     await this.updateComplete;
     if (!this._dialog?.open) this._dialog?.showModal();
@@ -148,14 +150,13 @@ export class ChoreRingsDialog extends LitElement {
         <div>
           <h2 id="dialog-title">${chore.name}</h2>
           <div class="status ${status}">${l(`status.${status}`)}</div>
-          <div class="hint">${l("info.hold_to_complete")}</div>
         </div>
         <button class="icon" aria-label=${l("action.close")} @click=${this.close}>✕</button>
       </header>
       <dl>
         ${status !== "done"
           ? html`<dt>${l("info.next_due")}</dt>
-              <dd>${relativeTime(chore.next_due, this.now, this._lang)} · ${new Date(chore.next_due).toLocaleString(this._lang)}</dd>`
+              <dd>${relativeTime(chore.next_due, this.now, this._lang)} · ${new Date(chore.next_due).toLocaleString(this._lang, { dateStyle: "medium", timeStyle: "short" })}</dd>`
           : nothing}
         <dt>${l("info.last_done")}</dt>
         <dd>
@@ -169,29 +170,47 @@ export class ChoreRingsDialog extends LitElement {
       </dl>
       ${chore.notes ? html`<p class="notes">${chore.notes}</p>` : nothing}
       <div class="actions">
-        ${status !== "done"
+        ${canUndo
+          ? html`<button class="primary" @click=${() => this._run(undo(this, hass, chore.chore_id))}>${l("action.undo")}</button>`
+          : nothing}
+        ${status !== "done" && !canUndo
           ? html`<button class="primary" @click=${() => this._run(complete(this, hass, chore.chore_id))}>
               ${l("action.complete")}
             </button>`
           : nothing}
-        ${canUndo ? html`<button @click=${() => this._run(undo(this, hass, chore.chore_id))}>${l("action.undo")}</button>` : nothing}
         ${status !== "done" ? html`<button @click=${() => (this._snoozing = !this._snoozing)}>${l("action.snooze")}</button>` : nothing}
-        ${repeating ? html`<button @click=${() => this._run(skip(this, hass, chore.chore_id))}>${l("action.skip")}</button>` : nothing}
-        <button
-          @click=${() => this._run(callChore(this, hass, paused ? "resume" : "pause", { chore_id: chore.chore_id }))}
-        >
-          ${paused ? l("action.resume") : l("action.pause")}
-        </button>
         <button @click=${() => (this.mode = "edit")}>${l("action.edit")}</button>
-        ${this._confirmDelete
-          ? html`<button
-              class="danger"
-              @click=${() => this._run(callChore(this, hass, "delete_chore", { chore_id: chore.chore_id }), true)}
-            >
-              ${l("action.confirm_delete")}
-            </button>`
-          : html`<button @click=${() => (this._confirmDelete = true)}>${l("action.delete")}</button>`}
+        <button
+          class="more"
+          aria-expanded=${this._moreActions ? "true" : "false"}
+          aria-label=${l("action.more_actions")}
+          title=${l("action.more_actions")}
+          @click=${() => {
+            this._moreActions = !this._moreActions;
+            this._confirmDelete = false;
+          }}
+        >
+          ⋯
+        </button>
       </div>
+      ${this._moreActions
+        ? html`<div class="actions secondary">
+            ${repeating ? html`<button @click=${() => this._run(skip(this, hass, chore.chore_id))}>${l("action.skip")}</button>` : nothing}
+            <button
+              @click=${() => this._run(callChore(this, hass, paused ? "resume" : "pause", { chore_id: chore.chore_id }))}
+            >
+              ${paused ? l("action.resume") : l("action.pause")}
+            </button>
+            ${this._confirmDelete
+              ? html`<button
+                  class="danger"
+                  @click=${() => this._run(callChore(this, hass, "delete_chore", { chore_id: chore.chore_id }), true)}
+                >
+                  ${l("action.confirm_delete")}
+                </button>`
+              : html`<button class="danger-text" @click=${() => (this._confirmDelete = true)}>${l("action.delete")}</button>`}
+          </div>`
+        : nothing}
       ${this._snoozing ? this._renderSnooze(chore, l) : nothing}
       ${this._renderHistory(chore, l)}
     `;
@@ -258,7 +277,7 @@ export class ChoreRingsDialog extends LitElement {
       <ul class="history">
         ${this._history.slice(0, 10).map(
           (c) => html`<li>
-            <span>${new Date(c.completed_at).toLocaleString(this._lang)}</span>
+            <span>${new Date(c.completed_at).toLocaleString(this._lang, { dateStyle: "medium", timeStyle: "short" })}</span>
             <span class="hint">${personName(this.hass, c.completed_by) ?? ""}</span>
             ${c.was_overdue_by > 0 ? html`<span class="late">+${Math.ceil(c.was_overdue_by / 86400)}d</span>` : nothing}
             ${c.note ? html`<div class="hint">${c.note}</div>` : nothing}
@@ -407,6 +426,16 @@ export class ChoreRingsDialog extends LitElement {
     button.danger {
       background: var(--error-color, #db4437);
       color: #fff;
+    }
+    .actions.secondary {
+      margin-top: 8px;
+    }
+    button.more {
+      margin-left: auto;
+      padding: 8px 12px;
+    }
+    button.danger-text {
+      color: var(--error-color, #db4437);
     }
     button.icon {
       align-self: flex-start;

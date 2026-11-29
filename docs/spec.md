@@ -241,7 +241,8 @@ The grid groups chores by area and sorts overdue first; colour follows the statu
 - Right after completing, a **mini menu** opens beside the ring: **Undo**, **Snooze**, **Skip**, **Details**. Undo stays available for 10 minutes from the chore's menu.
 - **Tap** a ring: opens the details dialog with history chart, notes, edit, snooze, skip and reassign.
 - **Swipe** in the agenda card: right = done (same mini menu with Undo), left = snooze.
-- **Add** button: quick-create dialog (name, emoji, type, due after or end date, area).
+- **Add** button: quick-create dialog with name, an emoji picked from a list or typed in (guessed from the name until one is chosen), a **Repeats** checkbox (on by default) with "Every N units", or "Due by" a date when it doesn't repeat, and area. "More options" holds who does it, start, fixed schedule, extra time before overdue, effort, important and notes.
+- With no chores yet, cards and the panel show a short invitation with an **Add chore** button instead of an empty card.
 
 **Card options:** filter (area, label, person, status, max items) or a hand-picked list of chores, sort (urgency, name, next due), ring size, show/hide labels, compact mode, colour theme overrides, `hide_on_track: true` for a "needs attention only" view.
 
@@ -272,12 +273,9 @@ Inputs never write state directly: every change is a call into the chore manager
 
 **Config flow (setup)**
 
-1. Household name and default due time.
-2. Ring thresholds (due soon at %, or lead time) and grace period.
-3. Quiet hours and default notification targets.
-4. Optional: import starter chore pack (Kitchen, Bathroom, Outdoor, Car, Pets) or a YAML/CSV file.
+One step: household name and optional starter chore packs (Kitchen, Bathroom, Outdoor, Car, Pets). Everything else starts from defaults (due time 09:00, amber at 80%, quiet hours 22:00 to 07:00, no notification targets). More chores can be imported later with the Import chores action.
 
-**Options flow:** change any global setting later; toggle minimal-entities mode.
+**Options flow:** a menu with three short forms: **Household** (name, default due time, fewer entities), **Ring colours** (amber threshold or lead time, default extra time before overdue) and **Notifications** (quiet hours, who gets notified, digest, weekly summary).
 
 **Chore management UI:** a sidebar panel "Chores" with list, filters, create/edit form and history. Also reachable from cards' long-press dialog.
 
@@ -381,6 +379,7 @@ Brainstorm ideas (sensor-based chores, kids mode, weather awareness, LLM tools) 
 | Studying other HACS projects | Not a blocker |
 | Card bundle | Built by a release workflow into `chore_rings.zip` for HACS; not committed |
 | Chore settings | Two types: Interval (start, due after N units, repeats, repeating from) and End date (starts, ends); both with grace period and notifications |
+| Chore form | Name, emoji from a list or typed in, visible Repeats checkbox (on = Interval, off = End date), how often or due date, area; the rest under More options |
 
 **Still open:** confirm no other project uses the name "Chore Rings" before the first release.
 

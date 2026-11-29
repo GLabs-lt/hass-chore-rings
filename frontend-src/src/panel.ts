@@ -120,7 +120,7 @@ export class ChoreRingsPanel extends ChoreCardBase {
       <div class="list">
         ${chores.length
           ? chores.map((chore, index) => this._row(chore, index))
-          : html`<div class="empty">${this.l("info.no_chores")}</div>`}
+          : this.renderEmpty("info.no_chores")}
       </div>`;
   }
 

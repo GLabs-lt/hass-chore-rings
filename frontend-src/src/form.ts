@@ -1,13 +1,16 @@
 /**
- * <chore-rings-form>: create or edit a chore. The quick form asks for name,
- * emoji, type, due after or end date, and area; "More options" shows the rest.
- * Emits `form-submit` with fields named as the chore_rings actions expect.
+ * <chore-rings-form>: create or edit a chore. Up front: name, emoji, whether
+ * it repeats and how often (or when it's due), and the area. "More options"
+ * holds the rest. Emits `form-submit` with fields named as the chore_rings
+ * actions expect.
  */
 
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 
-import { draftFrom, draftToData, type Draft } from "./form-data";
+import { suggestEmoji } from "./emoji";
+import "./emoji-picker";
+import { draftFrom, draftToData, setRepeats, type Draft } from "./form-data";
 import { t } from "./localize";
 import type { Chore, HomeAssistant, Rotation, Unit } from "./types";
 
@@ -19,11 +22,14 @@ export class ChoreRingsForm extends LitElement {
   @property({ attribute: false }) chore?: Chore;
   @state() private _draft: Draft = draftFrom();
   @state() private _more = false;
+  /** The user picked an emoji, so stop guessing one from the name. */
+  private _emojiPicked = false;
 
   protected willUpdate(changed: Map<string, unknown>): void {
     if (changed.has("chore")) {
       this._draft = draftFrom(this.chore);
-      this._more = Boolean(this.chore);
+      this._more = false;
+      this._emojiPicked = Boolean(this.chore);
     }
   }
 
@@ -33,6 +39,11 @@ export class ChoreRingsForm extends LitElement {
 
   private _set<K extends keyof Draft>(key: K, value: Draft[K]): void {
     this._draft = { ...this._draft, [key]: value };
+  }
+
+  private _setName(name: string): void {
+    const emoji = this._emojiPicked ? this._draft.emoji : (suggestEmoji(name) ?? "");
+    this._draft = { ...this._draft, name, emoji };
   }
 
   private _submit(ev: Event): void {
@@ -53,68 +64,47 @@ export class ChoreRingsForm extends LitElement {
     const d = this._draft;
     const areas = Object.values(this.hass?.areas ?? {}).sort((a, b) => a.name.localeCompare(b.name));
     return html`<form @submit=${this._submit}>
-      <div class="row">
+      <div class="row name">
+        <chore-rings-emoji-picker
+          .value=${d.emoji}
+          .language=${this._lang}
+          @value-changed=${(e: CustomEvent<{ value: string }>) => {
+            this._emojiPicked = true;
+            this._set("emoji", e.detail.value);
+          }}
+        ></chore-rings-emoji-picker>
         <label class="grow">
           ${l("field.name")}
           <input
             required
+            placeholder=${l("field.name_placeholder")}
             .value=${d.name}
-            @input=${(e: Event) => this._set("name", (e.target as HTMLInputElement).value)}
-          />
-        </label>
-        <label class="narrow">
-          ${l("field.emoji")}
-          <input
-            maxlength="8"
-            .value=${d.emoji}
-            @input=${(e: Event) => this._set("emoji", (e.target as HTMLInputElement).value)}
+            @input=${(e: Event) => this._setName((e.target as HTMLInputElement).value)}
           />
         </label>
       </div>
-      <label>
-        ${l("field.type")}
-        <select @change=${(e: Event) => this._set("type", (e.target as HTMLSelectElement).value as Draft["type"])}>
-          ${(["interval", "end_date"] as const).map(
-            (v) => html`<option value=${v} ?selected=${d.type === v}>${l(`type.${v}`)}</option>`,
-          )}
-        </select>
+      <label class="check">
+        <input
+          type="checkbox"
+          .checked=${d.repeats}
+          @change=${(e: Event) =>
+            (this._draft = setRepeats(this._draft, (e.target as HTMLInputElement).checked, this.chore))}
+        />
+        ${l("field.repeats")}
       </label>
-      ${d.type === "interval"
-        ? html`<div class="row">
-            <label class="grow">
-              ${l("field.due_after")}
-              <input
-                type="number"
-                min="1"
-                required
-                .value=${String(d.due_after)}
-                @input=${(e: Event) => this._set("due_after", Number((e.target as HTMLInputElement).value))}
-              />
-            </label>
-            <label class="grow">
-              ${l("field.unit")}
-              <select @change=${(e: Event) => this._set("due_unit", (e.target as HTMLSelectElement).value as Unit)}>
-                ${UNITS.map((u) => html`<option value=${u} ?selected=${d.due_unit === u}>${l(`unit.${u}`)}</option>`)}
-              </select>
-            </label>
-          </div>`
-        : html`<label>
-            ${l("field.end")}
-            <input
-              type="datetime-local"
-              required
-              .value=${d.end}
-              @input=${(e: Event) => this._set("end", (e.target as HTMLInputElement).value)}
-            />
-          </label>`}
-      <label>
-        ${l("field.area")}
-        <select @change=${(e: Event) => this._set("area_id", (e.target as HTMLSelectElement).value)}>
-          <option value="" ?selected=${!d.area_id}>${l("info.no_area")}</option>
-          ${areas.map((a) => html`<option value=${a.area_id} ?selected=${d.area_id === a.area_id}>${a.name}</option>`)}
-        </select>
-      </label>
-      <button type="button" class="link" @click=${() => (this._more = !this._more)}>
+      ${this._renderWhen(l)}
+      ${areas.length
+        ? html`<label>
+            ${l("field.area")}
+            <select @change=${(e: Event) => this._set("area_id", (e.target as HTMLSelectElement).value)}>
+              <option value="" ?selected=${!d.area_id}>${l("info.no_area")}</option>
+              ${areas.map(
+                (a) => html`<option value=${a.area_id} ?selected=${d.area_id === a.area_id}>${a.name}</option>`,
+              )}
+            </select>
+          </label>`
+        : nothing}
+      <button type="button" class="link" aria-expanded=${this._more ? "true" : "false"} @click=${() => (this._more = !this._more)}>
         ${this._more ? l("action.less") : l("action.more")}
       </button>
       ${this._more ? this._renderMore(l) : nothing}
@@ -127,9 +117,43 @@ export class ChoreRingsForm extends LitElement {
     </form>`;
   }
 
+  /** "Every 1 week", "Due in 3 days" or "Due by <date>". */
+  private _renderWhen(l: (key: string) => string) {
+    const d = this._draft;
+    if (d.type === "end_date") {
+      return html`<label>
+        ${l("field.due_by")}
+        <input
+          type="datetime-local"
+          required
+          .value=${d.end}
+          @input=${(e: Event) => this._set("end", (e.target as HTMLInputElement).value)}
+        />
+      </label>`;
+    }
+    return html`<div class="row when">
+      <span class="lead">${d.repeats ? l("field.every") : l("field.due_in")}</span>
+      <input
+        type="number"
+        min="1"
+        required
+        aria-label=${l("field.due_after")}
+        .value=${String(d.due_after)}
+        @input=${(e: Event) => this._set("due_after", Number((e.target as HTMLInputElement).value))}
+      />
+      <select
+        aria-label=${l("field.unit")}
+        @change=${(e: Event) => this._set("due_unit", (e.target as HTMLSelectElement).value as Unit)}
+      >
+        ${UNITS.map((u) => html`<option value=${u} ?selected=${d.due_unit === u}>${l(`unit.${u}`)}</option>`)}
+      </select>
+    </div>`;
+  }
+
   private _renderMore(l: (key: string) => string) {
     const d = this._draft;
     return html`
+      ${this._renderAssignees(l)}
       <label>
         ${l("field.start")}
         <input
@@ -137,29 +161,21 @@ export class ChoreRingsForm extends LitElement {
           .value=${d.start}
           @input=${(e: Event) => this._set("start", (e.target as HTMLInputElement).value)}
         />
+        <span class="hint">${l("hint.start")}</span>
       </label>
-      ${d.type === "interval"
+      ${d.type === "interval" && d.repeats
         ? html`<label class="check">
-              <input
-                type="checkbox"
-                .checked=${d.repeats}
-                @change=${(e: Event) => this._set("repeats", (e.target as HTMLInputElement).checked)}
-              />
-              ${l("field.repeats")}
-            </label>
-            ${d.repeats
-              ? html`<label>
-                  ${l("field.repeat_from")}
-                  <select
-                    @change=${(e: Event) =>
-                      this._set("repeat_from", (e.target as HTMLSelectElement).value as Draft["repeat_from"])}
-                  >
-                    ${(["last_completion", "fixed_interval"] as const).map(
-                      (v) => html`<option value=${v} ?selected=${d.repeat_from === v}>${l(`repeat_from.${v}`)}</option>`,
-                    )}
-                  </select>
-                </label>`
-              : nothing}`
+            <input
+              type="checkbox"
+              .checked=${d.repeat_from === "fixed_interval"}
+              @change=${(e: Event) =>
+                this._set("repeat_from", (e.target as HTMLInputElement).checked ? "fixed_interval" : "last_completion")}
+            />
+            <span>
+              ${l("field.fixed_schedule")}
+              <span class="hint">${l("hint.fixed_schedule")}</span>
+            </span>
+          </label>`
         : nothing}
       <div class="row">
         <label class="grow">
@@ -182,14 +198,19 @@ export class ChoreRingsForm extends LitElement {
           />
         </label>
       </div>
-      ${this._renderAssignees(l)}
-      <label>
-        ${l("field.priority")}
-        <select @change=${(e: Event) => this._set("priority", (e.target as HTMLSelectElement).value as Draft["priority"])}>
-          ${(["low", "normal", "high"] as const).map(
-            (v) => html`<option value=${v} ?selected=${d.priority === v}>${l(`priority.${v}`)}</option>`,
-          )}
-        </select>
+      <label class="check">
+        <input
+          type="checkbox"
+          .checked=${d.priority === "high"}
+          @change=${(e: Event) => this._set(
+              "priority",
+              (e.target as HTMLInputElement).checked ? "high" : this.chore?.priority === "low" ? "low" : "normal",
+            )}
+        />
+        <span>
+          ${l("field.important")}
+          <span class="hint">${l("hint.important")}</span>
+        </span>
       </label>
       <label>
         ${l("field.notes")}
@@ -271,9 +292,31 @@ export class ChoreRingsForm extends LitElement {
     }
     .grow {
       flex: 1;
+      min-width: 0;
     }
-    .narrow {
+    .name {
+      align-items: flex-end;
+      flex-wrap: wrap;
+    }
+    .when {
+      align-items: center;
+    }
+    .when input {
       width: 5em;
+    }
+    .when select {
+      flex: 1;
+    }
+    .lead {
+      font-size: 15px;
+    }
+    .hint {
+      display: block;
+      font-size: 12px;
+      color: var(--secondary-text-color);
+    }
+    label.check .hint {
+      margin-top: 2px;
     }
     label {
       display: flex;
@@ -284,13 +327,16 @@ export class ChoreRingsForm extends LitElement {
     }
     label.check {
       flex-direction: row;
-      align-items: center;
+      align-items: flex-start;
+      font-size: 15px;
       gap: 8px;
       color: var(--primary-text-color);
     }
     input,
     select,
     textarea {
+      box-sizing: border-box;
+      min-width: 0;
       font: inherit;
       font-size: 15px;
       padding: 8px;
@@ -302,6 +348,9 @@ export class ChoreRingsForm extends LitElement {
     input[type="checkbox"] {
       width: 18px;
       height: 18px;
+      margin: 1px 0 0;
+      flex: none;
+      accent-color: var(--primary-color, #03a9f4);
     }
     .link {
       align-self: flex-start;

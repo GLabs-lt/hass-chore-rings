@@ -178,6 +178,7 @@ export abstract class ChoreCardBase extends LitElement {
         .pulse=${Boolean(this.config.overdue_pulse)}
         .label=${`${chore.name}: ${this.l(`status.${status}`)}`}
         .interactive=${status !== "done"}
+        .hint=${status !== "done" ? `${chore.name}: ${this.l("info.ring_tip")}` : chore.name}
         @ring-complete=${() => this.completeChore(chore)}
         @ring-tap=${() => this.openDialog("details", chore.chore_id)}
       ></chore-rings-ring>
@@ -200,6 +201,20 @@ export abstract class ChoreCardBase extends LitElement {
       .animations=${this.animations}
       @dialog-closed=${() => (this.dialogChore = undefined)}
     ></chore-rings-dialog>`;
+  }
+
+  /**
+   * The message when a card has nothing to show. With no chores at all, it
+   * invites the user to add the first one instead.
+   */
+  protected renderEmpty(filtered: string = this.config.hide_on_track ? "info.all_done" : "info.no_chores") {
+    if (this.snapshot && !this.snapshot.chores.length) {
+      return html`<div class="empty">
+        <p>${this.l("info.first_chore")}</p>
+        <button class="first" @click=${() => this.openDialog("create")}>${this.l("action.create")}</button>
+      </div>`;
+    }
+    return html`<div class="empty">${this.l(filtered)}</div>`;
   }
 
   /** Placeholder while loading, or when the integration isn't set up. */
@@ -243,6 +258,18 @@ export abstract class ChoreCardBase extends LitElement {
       padding: 16px;
       color: var(--secondary-text-color);
       text-align: center;
+    }
+    .empty p {
+      margin: 0 0 12px;
+    }
+    .first {
+      font: inherit;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      color: var(--text-primary-color, #fff);
+      background: var(--primary-color, #03a9f4);
     }
     .add {
       font: inherit;
