@@ -1,0 +1,20 @@
+{
+  "name": "chore-rings-cards",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Lovelace cards for the Chore Rings Home Assistant integration",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/chore-rings-cards.ts --bundle --format=esm --minify --target=es2022 --outfile=../custom_components/chore_rings/frontend/chore-rings-cards.js",
+    "watch": "esbuild src/chore-rings-cards.ts --bundle --format=esm --target=es2022 --outfile=../custom_components/chore_rings/frontend/chore-rings-cards.js --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "lit": "^3.2.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0",
+    "typescript": "^5.6.3"
+  }
+}

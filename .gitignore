@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+*.egg-info/
+
+# Home Assistant dev config
+config/
+
+# Frontend
+node_modules/
+frontend-src/dist/
+# Built bundle is produced by `npm run build` (and by the release workflow later)
+custom_components/chore_rings/frontend/*.js
+custom_components/chore_rings/frontend/*.js.map
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store

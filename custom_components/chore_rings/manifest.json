@@ -1,0 +1,15 @@
+{
+  "domain": "chore_rings",
+  "name": "Chore Rings",
+  "categories": ["productivity_information.calendars_todos"],
+  "codeowners": ["@Grabauskas"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/GLabs-lt/hass-chore-rings",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/GLabs-lt/hass-chore-rings/issues",
+  "requirements": [],
+  "single_config_entry": true,
+  "version": "0.0.1"
+}
