@@ -288,7 +288,7 @@ Inputs never write state directly: every change is a call into the chore manager
 - Progress sensors update at most every 15 minutes (or 1 minute for chores with intervals under a day) to avoid recorder bloat; mark progress attributes as excluded from recorder.
 - Websocket commands for cards: `chore_rings/list`, `/subscribe`, `/history`.
 - Language: translations via HA's `strings.json`; target HA 2026.x, Python 3.13.
-- Distribution: HACS custom repository first, aiming for HA quality scale "silver" before any core submission.
+- Distribution: HACS custom repository first, aiming for HA quality scale "silver" before any core submission. Each GitHub release carries `chore_rings.zip` with the built cards, which HACS installs; the bundle is not committed.
 
 **Long-term statistics.** Completion history is written to HA's recorder as external statistics per chore (`chore_rings:<chore_id>_<stat>`). They are kept indefinitely and work in the built-in Statistics graph card and the History panel.
 
@@ -379,6 +379,7 @@ Brainstorm ideas (sensor-based chores, kids mode, weather awareness, LLM tools) 
 | History | HA long-term statistics |
 | Multiple households | Not supported |
 | Studying other HACS projects | Not a blocker |
+| Card bundle | Built by a release workflow into `chore_rings.zip` for HACS; not committed |
 | Chore settings | Two types: Interval (start, due after N units, repeats, repeating from) and End date (starts, ends); both with grace period and notifications |
 
 **Still open:** confirm no other project uses the name "Chore Rings" before the first release.
