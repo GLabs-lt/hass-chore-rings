@@ -4,13 +4,13 @@
  */
 
 import { css, html, nothing } from "lit";
-import { customElement } from "lit/decorators.js";
 
 import { ChoreCardBase } from "../base";
+import { defineElement } from "../define";
 import { filterChores, liveStatus, relativeTime } from "../logic";
 import type { CardConfig, Chore, Person } from "../types";
 
-@customElement("chore-rings-person-card")
+@defineElement("chore-rings-person-card")
 export class ChoreRingsPersonCard extends ChoreCardBase {
   static getConfigElement() {
     return document.createElement("chore-rings-person-card-editor");

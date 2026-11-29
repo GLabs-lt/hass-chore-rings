@@ -5,9 +5,10 @@
  */
 
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 
 import { complete, undo } from "./actions";
+import { defineElement } from "./define";
 import { liveProgress, liveStatus, overdueBadge, relativeTime } from "./logic";
 import { t } from "./localize";
 import "./ring";
@@ -20,7 +21,7 @@ export const FEATURE_TYPE = "chore-rings-complete";
 
 type StateObj = { entity_id: string; attributes: Record<string, unknown> };
 
-@customElement("chore-rings-complete-feature")
+@defineElement("chore-rings-complete-feature")
 export class ChoreRingsCompleteFeature extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
   /** Newer frontends pass a context with the entity id... */

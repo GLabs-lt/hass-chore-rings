@@ -5,10 +5,11 @@
  */
 
 import { css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 
 import { ChoreCardBase } from "./base";
 import "./cards/history-card";
+import { defineElement } from "./define";
 import { personName } from "./dialog";
 import { filterChores, liveStatus, relativeTime, responsible } from "./logic";
 import type { CardConfig, Chore, Status } from "./types";
@@ -16,7 +17,7 @@ import type { CardConfig, Chore, Status } from "./types";
 type Tab = "chores" | "history";
 const STATUSES: Status[] = ["overdue", "due", "due_soon", "on_track", "snoozed", "scheduled", "paused", "out_of_season", "done"];
 
-@customElement("chore-rings-panel")
+@defineElement("chore-rings-panel")
 export class ChoreRingsPanel extends ChoreCardBase {
   @property({ type: Boolean }) narrow = false;
   @property({ attribute: false }) panel?: unknown;

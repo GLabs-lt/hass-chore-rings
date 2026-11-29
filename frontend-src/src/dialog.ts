@@ -5,9 +5,10 @@
  */
 
 import { LitElement, css, html, nothing, svg } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { property, query, state } from "lit/decorators.js";
 
 import { callChore, complete, skip, snoozeUntil, undo } from "./actions";
+import { defineElement } from "./define";
 import "./form";
 import { intervalsInDays, liveProgress, liveStatus, overdueBadge, plannedDays, relativeTime, snoozePresets, fromLocalInput } from "./logic";
 import { t } from "./localize";
@@ -22,7 +23,7 @@ export function personName(hass: HomeAssistant | undefined, id: string | null): 
   return typeof name === "string" ? name : id;
 }
 
-@customElement("chore-rings-dialog")
+@defineElement("chore-rings-dialog")
 export class ChoreRingsDialog extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
   @property({ attribute: false }) chore?: Chore;

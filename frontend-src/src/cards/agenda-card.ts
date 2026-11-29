@@ -5,16 +5,17 @@
  */
 
 import { css, html, nothing } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { state } from "lit/decorators.js";
 
 import { ChoreCardBase } from "../base";
+import { defineElement } from "../define";
 import { agendaGroups, filterChores, liveStatus, relativeTime, type AgendaGroup } from "../logic";
 import type { CardConfig, Chore } from "../types";
 
 const SWIPE_PX = 80;
 const GROUPS: AgendaGroup[] = ["overdue", "today", "week", "later"];
 
-@customElement("chore-rings-agenda-card")
+@defineElement("chore-rings-agenda-card")
 export class ChoreRingsAgendaCard extends ChoreCardBase {
   @state() private _drag?: { id: string; x0: number; y0: number; dx: number; locked: boolean };
 

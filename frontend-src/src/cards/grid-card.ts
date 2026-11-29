@@ -1,13 +1,13 @@
 /** chore-rings-grid-card: rings for a filtered set of chores, grouped by area. */
 
 import { css, html, nothing } from "lit";
-import { customElement } from "lit/decorators.js";
 
 import { ChoreCardBase } from "../base";
+import { defineElement } from "../define";
 import { filterChores, groupByArea, relativeTime, liveStatus } from "../logic";
 import type { CardConfig, Chore } from "../types";
 
-@customElement("chore-rings-grid-card")
+@defineElement("chore-rings-grid-card")
 export class ChoreRingsGridCard extends ChoreCardBase {
   static getConfigElement() {
     return document.createElement("chore-rings-grid-card-editor");

@@ -33,6 +33,7 @@ custom_components/chore_rings/   # the integration (what HACS installs)
 brand-src/                       # brand image sources and build.py
 frontend-src/                    # Lit + TypeScript cards, built with esbuild
 tests/                           # pytest + pytest-homeassistant-custom-component
+e2e/                             # Playwright against a real Home Assistant (see CONTRIBUTING.md)
 docs/                            # user docs, decisions/ (one file per decision), ideas
 scripts/decisions.py             # list, search and add decisions
 ```
@@ -149,6 +150,7 @@ attaches `chore_rings.zip` to each release, which is what HACS installs.
 Layout of `frontend-src/src/`:
 
 - `logic.ts`: live progress/status, filters, sorting, agenda groups (pure, tested)
+- `define.ts`: defines the custom elements once Home Assistant's element registry is in place
 - `store.ts`: one shared `chore_rings/subscribe` subscription per connection
 - `ring.ts`: the ring element and its animations (stroke-dashoffset, colour, opacity)
 - `base.ts`: shared card behaviour (30 s clock paused off screen, mini menu, dialog)
@@ -178,6 +180,10 @@ transparent background, and an `@2x` and `dark_` copy of each: icons at
 - **Validate** (`.github/workflows/validate.yml`): hassfest and HACS validation.
 - **CI** (`.github/workflows/ci.yml`): ruff lint and format check, pytest, and
   frontend typecheck and build.
+- **E2E** (`.github/workflows/e2e.yml`): a real Home Assistant driven by
+  Playwright, on pull requests touching the integration, cards or e2e tests,
+  and nightly. On failure it uploads the Playwright report, traces and the
+  Home Assistant log as the `e2e-results` artifact.
 
 ## Releases
 

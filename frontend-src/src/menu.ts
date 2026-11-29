@@ -4,14 +4,15 @@
  */
 
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 
+import { defineElement } from "./define";
 import { snoozePresets } from "./logic";
 import { t } from "./localize";
 
 export type MenuAction = "undo" | "skip" | "details" | { snooze: Date };
 
-@customElement("chore-rings-menu")
+@defineElement("chore-rings-menu")
 export class ChoreRingsMenu extends LitElement {
   @property() language = "en";
   @property({ type: Boolean, attribute: "can-skip" }) canSkip = true;
