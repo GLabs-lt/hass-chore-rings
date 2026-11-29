@@ -6,7 +6,8 @@ Thanks for helping. Issues and pull requests are welcome.
 
 - Open an issue first for anything larger than a small fix, so we can agree on
   the approach. [docs/spec.md](docs/spec.md) is the source of truth for
-  behaviour; propose changes to it in the same PR as the code.
+  behaviour and [docs/decisions.md](docs/decisions.md) records why; propose
+  changes to them in the same PR as the code.
 - Keep PRs focused on one change. Fill in the PR template.
 - All user-facing text goes through `strings.json` (and `translations/en.json`).
 - Follow Home Assistant's integration guidelines: async only, no blocking I/O

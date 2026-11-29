@@ -367,7 +367,7 @@ Ship in four phases; the first three together are the MVP.
 
 Brainstorm ideas (sensor-based chores, kids mode, weather awareness, LLM tools) are candidates after phase 4.
 
-**Decisions (29 Nov 2026)**
+**Decisions (29 Nov 2026)** (the running log, with ids, is [decisions.md](decisions.md))
 
 | Question | Decision |
 |---|---|

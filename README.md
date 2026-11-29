@@ -40,6 +40,7 @@ The dashboard cards ship with the integration and are registered automatically.
 
 - [Specification](docs/spec.md)
 - [Development guide](docs/development.md)
+- [Decision log](docs/decisions.md)
 - [Contributing](CONTRIBUTING.md)
 
 ## License

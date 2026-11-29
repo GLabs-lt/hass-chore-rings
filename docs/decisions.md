@@ -1,0 +1,52 @@
+# Decision log
+
+Product and technical decisions for Chore Rings. Newest at the bottom. Each
+entry is final until a later entry supersedes it; don't edit old entries
+except to mark them superseded.
+
+Format: `D-NNN · date · title`, then **Decision**, **Why** (if known), and
+**Affects** (spec sections or code).
+
+---
+
+### D-001 · 2026-11-29 · Name and identifiers
+**Decision:** Display name "Chore Rings", domain `chore_rings`, repo `hass-chore-rings`, cards `chore-rings-*`.
+**Affects:** manifest.json, hacs.json, all entity and action ids.
+
+### D-002 · 2026-11-29 · One household, one device
+**Decision:** One shared household list and one "Chore Rings" device holding every entity. No per-chore or per-area devices. Multiple households are not supported.
+**Affects:** spec "Home Assistant entities", config flow (`single_config_entry`).
+
+### D-003 · 2026-11-29 · Completing from a card
+**Decision:** Long-press completes a chore; a mini menu then offers Undo, Snooze, Skip, Details. Tap opens details.
+**Why:** A stray tap must never complete anything.
+**Affects:** spec "Dashboard cards", all ring cards.
+
+### D-004 · 2026-11-29 · To-do list contents
+**Decision:** `todo.chore_rings` lists all chores; dashboards filter them or show hand-picked chores.
+**Affects:** todo.py, cards.
+
+### D-005 · 2026-11-29 · Grace period is per chore
+**Decision:** Grace period is set on each chore, not globally.
+**Affects:** models, status logic.
+
+### D-006 · 2026-11-29 · History in long-term statistics
+**Decision:** Completion history is written to HA recorder external statistics (`chore_rings:<chore_id>_<stat>`); the store keeps only the last 500 completions per chore.
+**Affects:** store.py, statistics, `get_history`.
+
+### D-007 · 2026-11-29 · Two chore types
+**Decision:** Interval (start, due after N units, repeats, repeating from last completion or fixed interval) and End date (starts, ends). Both have grace period and notifications. Calendar rules and sensor-based repeats are deferred.
+**Affects:** models.py, scheduler.py, chore form.
+
+### D-008 · 2026-11-29 · Studying other HACS projects
+**Decision:** Not a blocker for starting work.
+
+### D-009 · 2026-11-29 · No references to other apps
+**Decision:** The project never names or compares itself to any other reminder/chore app, in any file, UI text, commit, PR or release note.
+
+---
+
+## Open questions
+
+- Confirm no other project uses the name "Chore Rings" before the first release.
+- Ship the built card bundle in git, or build it in a release workflow and use `zip_release`?
