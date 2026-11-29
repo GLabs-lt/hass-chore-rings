@@ -22,8 +22,8 @@ const en = {
   },
   unit: { hour: "hours", day: "days", week: "weeks", month: "months", year: "years" },
   emoji: {
-    current: "Current",
     none: "No emoji",
+    custom: "Or type or paste your own",
     cleaning: "Cleaning",
     kitchen: "Kitchen",
     bathroom: "Bathroom",

@@ -50,7 +50,7 @@ Format: `D-NNN · date · title`, then **Decision**, **Why** (if known), and
 **Affects:** .gitignore, .github/workflows/release.yml, hacs.json, docs/development.md.
 
 ### D-011 · 2026-11-29 · Simple chore form
-**Decision:** The add/edit form shows name, an emoji picked from a list (not typed), a visible Repeats checkbox with "Every N units" (or "Due by" a date when it doesn't repeat) and the area. Everything else sits under "More options". Repeats on makes an Interval chore; off makes an End date chore, so D-007's two types stay but the form no longer asks for a type.
+**Decision:** The add/edit form shows name, an emoji picked from a list, with a box to type or paste any other emoji, a visible Repeats checkbox with "Every N units" (or "Due by" a date when it doesn't repeat) and the area. Everything else sits under "More options". Repeats on makes an Interval chore; off makes an End date chore, so D-007's two types stay but the form no longer asks for a type.
 **Why:** Feedback on v0.5.0: the UI took learning; the emoji was free text and Repeats was hidden.
 **Affects:** spec "Dashboard cards" (Add button), form.ts, emoji.ts, emoji-picker.ts.
 

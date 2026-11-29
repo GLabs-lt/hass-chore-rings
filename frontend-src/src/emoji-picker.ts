@@ -15,30 +15,36 @@ export class ChoreRingsEmojiPicker extends LitElement {
   @property() value = "";
   @property() language = "en";
   @state() private _open = false;
+  /** What the user typed in the "your own" box while the picker is open. */
+  @state() private _typed = "";
+
+  private _emit(value: string): void {
+    this.dispatchEvent(new CustomEvent("value-changed", { detail: { value }, bubbles: true, composed: true }));
+  }
 
   private _pick(value: string): void {
     this._open = false;
-    this.dispatchEvent(new CustomEvent("value-changed", { detail: { value }, bubbles: true, composed: true }));
+    this._emit(value);
   }
 
   protected render() {
     const l = (key: string) => t(this.language, key);
-    const custom = this.value && !ALL_EMOJI.includes(this.value) ? this.value : null;
     return html`<button
         type="button"
         class="current"
         aria-label=${l("field.emoji")}
         aria-expanded=${this._open ? "true" : "false"}
         title=${l("field.emoji")}
-        @click=${() => (this._open = !this._open)}
+        @click=${() => {
+          this._typed = this.value && !ALL_EMOJI.includes(this.value) ? this.value : "";
+          this._open = !this._open;
+        }}
       >
         ${this.value || html`<span class="placeholder">＋</span>`}
       </button>
       ${this._open
         ? html`<div
             class="panel"
-            role="listbox"
-            aria-label=${l("field.emoji")}
             @keydown=${(e: KeyboardEvent) => {
               // Close the picker, not the dialog around it.
               if (e.key !== "Escape") return;
@@ -47,9 +53,29 @@ export class ChoreRingsEmojiPicker extends LitElement {
               this._open = false;
             }}
           >
-            ${custom ? this._group(l("emoji.current"), [custom]) : nothing}
-            ${EMOJI_GROUPS.map((g) => this._group(l(`emoji.${g.key}`), g.emoji.map((x) => x.char)))}
-            <button type="button" class="none" @click=${() => this._pick("")}>${l("emoji.none")}</button>
+            <div class="footer">
+              <input
+                class="custom"
+                maxlength="8"
+                aria-label=${l("emoji.custom")}
+                placeholder=${l("emoji.custom")}
+                .value=${this._typed}
+                @input=${(e: Event) => {
+                  this._typed = (e.target as HTMLInputElement).value;
+                  this._emit(this._typed.trim());
+                }}
+                @keydown=${(e: KeyboardEvent) => {
+                  // Enter keeps the typed emoji and closes the picker, not the form.
+                  if (e.key !== "Enter") return;
+                  e.preventDefault();
+                  this._open = false;
+                }}
+              />
+              <button type="button" class="none" @click=${() => this._pick("")}>${l("emoji.none")}</button>
+            </div>
+            <div class="list" role="listbox" aria-label=${l("field.emoji")}>
+              ${EMOJI_GROUPS.map((g) => this._group(l(`emoji.${g.key}`), g.emoji.map((x) => x.char)))}
+            </div>
           </div>`
         : nothing}`;
   }
@@ -101,9 +127,7 @@ export class ChoreRingsEmojiPicker extends LitElement {
       order: 1;
       flex-basis: 100%;
       box-sizing: border-box;
-      max-height: 240px;
-      overflow-y: auto;
-      padding: 4px 8px 8px;
+      padding: 8px;
       border-radius: 8px;
       border: 1px solid var(--divider-color, #ccc);
     }
@@ -131,8 +155,28 @@ export class ChoreRingsEmojiPicker extends LitElement {
     .grid button.on {
       box-shadow: inset 0 0 0 2px var(--primary-color, #03a9f4);
     }
+    .footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .list {
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .custom {
+      flex: 1;
+      min-width: 0;
+      box-sizing: border-box;
+      font: inherit;
+      font-size: 15px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--divider-color, #ccc);
+      background: var(--card-background-color, #fff);
+      color: var(--primary-text-color);
+    }
     .none {
-      margin-top: 8px;
       padding: 6px 8px;
       font-size: 14px;
       color: var(--primary-color, #03a9f4);
