@@ -18,6 +18,7 @@ from pytest_homeassistant_custom_component.common import (
 
 from custom_components.chore_rings.const import (
     CONF_DEFAULT_TARGETS,
+    CONF_DIGEST_SPEAKERS,
     CONF_DIGEST_TIME,
     CONF_HOME_ONLY,
     CONF_QUIET_END,
@@ -387,6 +388,37 @@ async def test_digest_and_weekly(hass: HomeAssistant, entry, freezer, phone) -> 
     await tick(hass, freezer, timedelta(seconds=31))
     assert phone[-1].data["title"] == "Chores this week"
     assert messages(phone)[-1].startswith("1 completions (Someone 1). 1 done late")
+
+
+@pytest.mark.parametrize(
+    "entry_options",
+    [
+        {
+            CONF_QUIET_START: "00:00:00",
+            CONF_QUIET_END: "00:00:00",
+            CONF_DIGEST_TIME: "08:00:00",
+            CONF_DIGEST_SPEAKERS: ["media_player.kitchen", "assist_satellite.hall"],
+        }
+    ],
+)
+async def test_digest_read_aloud(hass: HomeAssistant, entry, freezer) -> None:
+    freezer.move_to("2026-12-05 07:00:00+02:00")
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    hass.states.async_set("tts.speech", "unknown")
+    speak = async_mock_service(hass, "tts", "speak")
+    announce = async_mock_service(hass, "assist_satellite", "announce")
+    await create(hass, name="Bins", due_after=1, due_unit="hour")
+    await tick(hass, freezer, timedelta(hours=1, minutes=1))
+    message = "Chores today. 1 overdue, 0 due today: Bins"
+    assert announce[0].data == {
+        "entity_id": ["assist_satellite.hall"],
+        "message": message,
+    }
+    assert speak[0].data == {
+        "entity_id": "tts.speech",
+        "media_player_entity_id": ["media_player.kitchen"],
+        "message": message,
+    }
 
 
 def test_quiet_hours_end_is_next_morning() -> None:

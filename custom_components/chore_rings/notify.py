@@ -752,6 +752,40 @@ class Notifier:
             {"tag": f"{DOMAIN}_digest", "group": DOMAIN},
             notification_id="digest",
         )
+        await self.async_speak(f"{self.text('digest_title')}. {message}")
+
+    async def async_speak(self, message: str) -> None:
+        """Read a message aloud on the digest speakers.
+
+        Assist satellites announce it themselves; media players get it through
+        the chosen text-to-speech engine (or the first one set up).
+        """
+        speakers = self.settings.digest_speakers
+        satellites = [s for s in speakers if s.startswith("assist_satellite.")]
+        players = [s for s in speakers if s.startswith("media_player.")]
+        if satellites:
+            await self._call(
+                "assist_satellite",
+                "announce",
+                {"entity_id": satellites, "message": message},
+            )
+        if not players:
+            return
+        engine = self.settings.tts_engine or next(
+            iter(sorted(self.hass.states.async_entity_ids("tts"))), None
+        )
+        if engine is None:
+            _LOGGER.warning("No text-to-speech engine to read the chore digest")
+            return
+        await self._call(
+            "tts",
+            "speak",
+            {
+                "entity_id": engine,
+                "media_player_entity_id": players,
+                "message": message,
+            },
+        )
 
     def weekly_message(self, now: datetime) -> str:
         """Return the weekly summary: completions per person and what slipped."""

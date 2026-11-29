@@ -6,15 +6,18 @@ and the `chore_rings.*` actions.
 
 from __future__ import annotations
 
+import logging
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN
+from .const import CONF_STARTER_PACKS, DOMAIN
 from .coordinator import ChoreManager
-from .frontend import async_register_cards
+from .frontend import async_register_cards, async_register_panel, async_remove_panel
+from .packs import pack_chores
 from .services import async_setup_services
 from .websocket import async_setup_websocket
 
@@ -26,6 +29,8 @@ PLATFORMS: list[Platform] = [
     Platform.SWITCH,
     Platform.TODO,
 ]
+
+_LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -47,6 +52,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ChoreRingsConfigEntry) -
     entry.runtime_data = manager
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    if packs := entry.data.get(CONF_STARTER_PACKS):
+        # Starter packs chosen during setup: create them once, then forget them.
+        created, _ = await manager.async_import_chores(pack_chores(manager, packs))
+        _LOGGER.debug("Created %d starter chores", len(created))
+        data = {k: v for k, v in entry.data.items() if k != CONF_STARTER_PACKS}
+        hass.config_entries.async_update_entry(entry, data=data)
+    await async_register_panel(hass)
+    entry.async_on_unload(lambda: async_remove_panel(hass))
     return True
 
 

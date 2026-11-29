@@ -317,3 +317,42 @@ async def test_history_without_recorder(hass: HomeAssistant, entry) -> None:
     assert response is not None
     assert response["summary"]["completions"] == 1
     assert response["summary"]["days_between"]["mean"] is None
+
+
+# --- importing chores --------------------------------------------------------------
+
+
+async def test_import_packs_and_list(hass: HomeAssistant, entry) -> None:
+    await create(hass, name="Wash the car", due_after=2, due_unit="week")
+    response = await hass.services.async_call(
+        DOMAIN,
+        "import_chores",
+        {
+            "packs": ["car"],
+            "chores": [
+                {
+                    "name": "Water the plants",
+                    "emoji": "🪴",
+                    "due_after": 3,
+                    "due_unit": "day",
+                },
+                {
+                    "name": "Pay rent",
+                    "type": "end_date",
+                    "start": "2026-12-01",
+                    "end": "2026-12-05",
+                },
+            ],
+        },
+        blocking=True,
+        return_response=True,
+    )
+    assert response is not None
+    created = sorted(c["name"] for c in response["created"])
+    assert created == [
+        "Check the oil",
+        "Check the tyre pressure",
+        "Pay rent",
+        "Water the plants",
+    ]
+    assert response["skipped"] == ["Wash the car"]

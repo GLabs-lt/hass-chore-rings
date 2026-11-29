@@ -24,7 +24,31 @@
     "stat_completions_by": "{name} completions by {person}",
     "stat_days_between": "{name} days between",
     "stat_overdue_days": "{name} days overdue",
-    "stat_on_time_rate": "{name} on time"
+    "stat_on_time_rate": "{name} on time",
+    "pack_kitchen": "Kitchen",
+    "pack_kitchen_fridge": "Clean the fridge",
+    "pack_kitchen_kettle": "Descale the kettle",
+    "pack_kitchen_oven": "Clean the oven",
+    "pack_kitchen_dishwasher": "Clean the dishwasher filter",
+    "pack_kitchen_microwave": "Wipe the microwave",
+    "pack_bathroom": "Bathroom",
+    "pack_bathroom_toilet": "Clean the toilet",
+    "pack_bathroom_towels": "Change the towels",
+    "pack_bathroom_shower": "Clean the shower",
+    "pack_bathroom_showerhead": "Descale the showerhead",
+    "pack_outdoor": "Outdoor",
+    "pack_outdoor_lawn": "Mow the lawn",
+    "pack_outdoor_gutters": "Clean the gutters",
+    "pack_outdoor_garden": "Water the garden",
+    "pack_car": "Car",
+    "pack_car_tyres": "Check the tyre pressure",
+    "pack_car_wash": "Wash the car",
+    "pack_car_oil": "Check the oil",
+    "pack_pets": "Pets",
+    "pack_pets_litter": "Clean the litter box",
+    "pack_pets_water": "Refresh the pet water",
+    "pack_pets_flea": "Flea and tick treatment",
+    "pack_pets_bed": "Wash the pet bed"
   },
   "config": {
     "step": {
@@ -54,6 +78,13 @@
           "grace_period": "Time after due before a new chore counts as overdue. Each chore can change it."
         }
       },
+      "starter": {
+        "title": "Starter chores",
+        "description": "Optionally start with common chores. Each pack's chores go to an area with the pack's name, if you have one. You can change or delete them later, and add packs with the Import chores action.",
+        "data": {
+          "starter_packs": "Starter packs"
+        }
+      },
       "notifications": {
         "title": "Notifications",
         "description": "Notifications are off until you turn them on for a chore. These are the household-wide settings.",
@@ -64,7 +95,9 @@
           "home_only": "Only notify people who are home",
           "digest_time": "Daily digest time",
           "digest_targets": "Digest targets",
-          "weekly_summary": "Weekly summary"
+          "weekly_summary": "Weekly summary",
+          "digest_speakers": "Read the digest aloud on",
+          "tts_engine": "Text-to-speech engine"
         },
         "data_description": {
           "quiet_start": "Notifications wait until quiet hours end, except for high-priority chores. Set start and end to the same time to turn quiet hours off.",
@@ -73,7 +106,9 @@
           "home_only": "Send to people only while they are home; if nobody is home, wait until someone arrives.",
           "digest_time": "Optional. Sends a summary of overdue and today's chores at this time.",
           "digest_targets": "Who gets the digest and weekly summary. Defaults to the default targets.",
-          "weekly_summary": "On Sunday at 18:00: completions per person and what slipped."
+          "weekly_summary": "On Sunday at 18:00: completions per person and what slipped.",
+          "digest_speakers": "Optional. Media players or voice assistants that read the daily digest aloud at the digest time.",
+          "tts_engine": "Used for media players. Defaults to the first text-to-speech engine."
         }
       }
     },
@@ -98,6 +133,8 @@
           "digest_time": "Daily digest time",
           "digest_targets": "Digest targets",
           "weekly_summary": "Weekly summary",
+          "digest_speakers": "Read the digest aloud on",
+          "tts_engine": "Text-to-speech engine",
           "minimal_entities": "Minimal entities"
         },
         "data_description": {
@@ -113,6 +150,8 @@
           "digest_time": "Optional. Sends a summary of overdue and today's chores at this time.",
           "digest_targets": "Who gets the digest and weekly summary. Defaults to the default targets.",
           "weekly_summary": "On Sunday at 18:00: completions per person and what slipped.",
+          "digest_speakers": "Optional. Media players or voice assistants that read the daily digest aloud at the digest time.",
+          "tts_engine": "Used for media players. Defaults to the first text-to-speech engine.",
           "minimal_entities": "Create only the status sensor per chore. Buttons, switches, progress, next due and overdue entities are removed; actions still work."
         }
       }
@@ -265,6 +304,15 @@
         "low": "Low",
         "normal": "Normal",
         "high": "High"
+      }
+    },
+    "starter_pack": {
+      "options": {
+        "kitchen": "Kitchen",
+        "bathroom": "Bathroom",
+        "outdoor": "Outdoor",
+        "car": "Car",
+        "pets": "Pets"
       }
     },
     "rotation": {
@@ -718,6 +766,20 @@
         "person": {
           "name": "Person",
           "description": "Who is responsible now."
+        }
+      }
+    },
+    "import_chores": {
+      "name": "Import chores",
+      "description": "Adds starter packs and/or a list of chores (the create chore fields, for example pasted as YAML). Chores whose name already exists are skipped.",
+      "fields": {
+        "packs": {
+          "name": "Starter packs",
+          "description": "Common chores by room or topic."
+        },
+        "chores": {
+          "name": "Chores",
+          "description": "A list of chores, each with the fields of Create chore."
         }
       }
     },

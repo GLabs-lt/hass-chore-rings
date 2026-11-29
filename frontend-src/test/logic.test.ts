@@ -17,6 +17,7 @@ import {
   sortChores,
 } from "../src/logic";
 import { t } from "../src/localize";
+import { choreForEntity } from "../src/tile-feature-logic";
 import type { Chore } from "../src/types";
 
 const DAY = 86_400_000;
@@ -205,4 +206,12 @@ test("new assignee fields round-trip through the form", () => {
   });
   const fresh = draftToData({ ...draftFromChore(), name: "Dust" });
   assert.equal("assignees" in fresh, false);
+});
+
+test("tile feature finds the chore by status sensor or chore_id attribute", () => {
+  const c = chore();
+  assert.equal(choreForEntity([c], "sensor.water_plants_status")?.chore_id, "a");
+  assert.equal(choreForEntity([c], "sensor.other", { chore_id: "a" })?.chore_id, "a");
+  assert.equal(choreForEntity([c], "sensor.other", {}), undefined);
+  assert.equal(choreForEntity([c], undefined), undefined);
 });
