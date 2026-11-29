@@ -15,6 +15,7 @@ from pytest_homeassistant_custom_component.common import (
     async_capture_events,
     async_fire_time_changed,
 )
+import voluptuous as vol
 
 from custom_components.chore_rings.const import (
     CONF_MINIMAL_ENTITIES,
@@ -477,3 +478,29 @@ async def test_switching_to_minimal_removes_entities(
     assert registry.async_get("button.water_plants_complete") is None
     assert registry.async_get("sensor.water_plants_progress") is None
     assert registry.async_get("sensor.water_plants_status") is not None
+
+
+@pytest.mark.parametrize(
+    "emoji",
+    ["🪴", "🗑️", "❤️", "👨‍👩‍👧‍👦", "👩🏽‍🍳", "🏳️‍🌈", "🇱🇹", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "1️⃣"],
+)
+async def test_emoji_accepts_one_emoji(hass: HomeAssistant, entry, emoji: str) -> None:
+    """Single emoji, including ZWJ sequences, flags and keycaps, are kept."""
+    chore = await create(hass, name="Plants", due_after=1, due_unit="day", emoji=emoji)
+    assert chore["emoji"] == emoji
+
+
+@pytest.mark.parametrize("emoji", ["hello", "🪴🪴", "🪴 plants", "1", "🇱"])
+async def test_emoji_rejects_text(hass: HomeAssistant, entry, emoji: str) -> None:
+    """Text, or more than one emoji, can't be a chore's emoji."""
+    with pytest.raises(vol.Invalid):
+        await create(hass, name="Plants", due_after=1, due_unit="day", emoji=emoji)
+
+
+async def test_emoji_cleared_with_empty_text(
+    hass: HomeAssistant, entry: MockConfigEntry, plants: str
+) -> None:
+    """An empty emoji clears it."""
+    await call(hass, "update_chore", chore_id=plants, emoji="")
+    manager: ChoreManager = entry.runtime_data
+    assert manager.chore(plants).emoji is None

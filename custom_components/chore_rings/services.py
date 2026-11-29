@@ -78,6 +78,74 @@ def _month(value: Any) -> int:
     return vol.All(vol.Coerce(int), vol.Range(min=1, max=12))(value)
 
 
+# Code points that draw as emoji (an approximation of Extended_Pictographic).
+_PICTOGRAPHS = (
+    (0x00A9, 0x00A9),
+    (0x00AE, 0x00AE),
+    (0x203C, 0x203C),
+    (0x2049, 0x2049),
+    (0x2122, 0x2122),
+    (0x2139, 0x2139),
+    (0x2194, 0x21AA),
+    (0x231A, 0x23FF),
+    (0x24C2, 0x24C2),
+    (0x25AA, 0x25FE),
+    (0x2600, 0x27BF),
+    (0x2934, 0x2935),
+    (0x2B05, 0x2B55),
+    (0x3030, 0x3030),
+    (0x303D, 0x303D),
+    (0x3297, 0x3299),
+    (0x1F000, 0x1F1E5),
+    (0x1F200, 0x1F3FA),
+    (0x1F400, 0x1FAFF),
+)
+_ZWJ = "\u200d"
+_VARIATION = {"\ufe0e", "\ufe0f"}
+_KEYCAP = "\u20e3"
+
+
+def _in(char: str, low: int, high: int) -> bool:
+    return low <= ord(char) <= high
+
+
+def _pictograph(char: str) -> bool:
+    return any(_in(char, low, high) for low, high in _PICTOGRAPHS)
+
+
+def _emoji_part(part: str) -> bool:
+    """One pictograph, then an optional skin tone and variation selectors."""
+    if not part or not _pictograph(part[0]):
+        return False
+    rest = [c for c in part[1:] if c not in _VARIATION]
+    return not rest or (len(rest) == 1 and _in(rest[0], 0x1F3FB, 0x1F3FF))
+
+
+def is_single_emoji(text: str) -> bool:
+    """Whether `text` is exactly one emoji.
+
+    That is a pictograph (with an optional skin tone), a ZWJ sequence of
+    them, a flag or a keycap.
+    """
+    if len(text) == 2 and all(_in(c, 0x1F1E6, 0x1F1FF) for c in text):
+        return True  # A country flag: two regional indicators.
+    if text[:1] in "0123456789#*" and text[1:] in (_KEYCAP, "\ufe0f" + _KEYCAP):
+        return True  # A keycap.
+    if text[:1] == "\U0001f3f4" and len(text) > 2 and text[-1] == "\U000e007f":
+        return all(_in(c, 0xE0020, 0xE007E) for c in text[1:-1])  # Tag flag.
+    return all(_emoji_part(part) for part in text.split(_ZWJ))
+
+
+def _emoji(value: Any) -> str | None:
+    """Accept one emoji, or nothing ("" clears it)."""
+    text = cv.string(value).strip()
+    if not text:
+        return None
+    if not is_single_emoji(text):
+        raise vol.Invalid(f"Emoji must be a single emoji: {value}")
+    return text
+
+
 TARGET = {
     vol.Exclusive(ATTR_CHORE_ID, "chore"): cv.string,
     vol.Exclusive(ATTR_ENTITY_ID, "chore"): cv.entity_id,
@@ -121,7 +189,7 @@ CHORE_FIELDS: dict[Any, Any] = {
     vol.Optional("end"): _date_or_datetime,
     vol.Optional("grace_period"): cv.time_period,
     vol.Optional("icon"): vol.Any(None, cv.icon),
-    vol.Optional("emoji"): vol.Any(None, cv.string),
+    vol.Optional("emoji"): vol.Any(None, _emoji),
     vol.Optional("area_id"): vol.Any(None, cv.string),
     vol.Optional("labels"): vol.All(cv.ensure_list, [cv.string]),
     vol.Optional("assignees"): vol.All(cv.ensure_list, [PERSON], vol.Unique()),

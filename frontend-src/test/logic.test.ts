@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { undoThen } from "../src/actions";
-import { ALL_EMOJI, suggestEmoji } from "../src/emoji";
+import { ALL_EMOJI, isSingleEmoji, singleEmoji, suggestEmoji } from "../src/emoji";
 import { draftFrom as draftFromChore, draftToData, setRepeats } from "../src/form-data";
 import {
   agendaGroups,
@@ -268,6 +268,25 @@ test("emoji guess matches whole words and prefers the longest", () => {
   assert.equal(suggestEmoji("Carpet"), null);
   assert.equal(suggestEmoji(""), null);
   assert.equal(new Set(ALL_EMOJI).size, ALL_EMOJI.length);
+});
+
+test("the custom emoji box keeps a single emoji and drops other text", () => {
+  assert.equal(singleEmoji("hello world"), "");
+  assert.equal(singleEmoji("abc🧹def"), "🧹");
+  // A newly typed emoji replaces the one already there.
+  assert.equal(singleEmoji("🧹🪴"), "🪴");
+  // Sequences stay whole: ZWJ, skin tones, flags, tag flags, keycaps.
+  for (const e of ["👨‍👩‍👧‍👦", "👩🏽‍🍳", "🏳️‍🌈", "🇱🇹", "🏴󠁧󠁢󠁳󠁣󠁴󠁿", "1️⃣", "🗑️", "❤️"]) {
+    assert.equal(singleEmoji(`x${e}y`), e, e);
+    assert.ok(isSingleEmoji(e), e);
+  }
+  assert.equal(singleEmoji("123 #"), "");
+  assert.ok(!isSingleEmoji("🧹🧹"));
+  assert.ok(!isSingleEmoji("a"));
+  assert.ok(!isSingleEmoji(""));
+  assert.ok(ALL_EMOJI.every(isSingleEmoji));
+  assert.equal(draftToData({ ...draftFromChore(), name: "Bins", emoji: "bins🗑️!" }).emoji, "🗑️");
+  assert.equal(draftToData({ ...draftFromChore(), name: "Bins", emoji: "bins" }).emoji ?? null, null);
 });
 
 test("a new chore repeats weekly by default", () => {
