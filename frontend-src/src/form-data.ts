@@ -21,6 +21,10 @@ export interface Draft {
   effort: string;
   assignees: string[];
   rotation: Rotation;
+  /** Usage sensor; "" for none (time only). */
+  usage_entity: string;
+  usage_limit: string;
+  usage_only: boolean;
 }
 
 export function draftFrom(chore?: Chore): Draft {
@@ -41,6 +45,9 @@ export function draftFrom(chore?: Chore): Draft {
     effort: chore?.effort ? String(chore.effort) : "",
     assignees: chore?.assignees ?? [],
     rotation: chore?.rotation ?? "none",
+    usage_entity: chore?.usage_entity ?? "",
+    usage_limit: chore?.usage_limit != null ? String(chore.usage_limit) : "",
+    usage_only: chore?.usage_mode === "usage_only",
   };
 }
 
@@ -57,6 +64,11 @@ function build(draft: Draft): Record<string, unknown> {
     assignees: draft.assignees,
     rotation: draft.assignees.length > 1 ? draft.rotation : "none",
   };
+  // Only interval chores can be due by use; anything else clears it.
+  const usage = draft.type === "interval" && draft.usage_entity !== "";
+  data.usage_entity = usage ? draft.usage_entity : null;
+  data.usage_limit = usage ? Number(draft.usage_limit) : null;
+  if (usage) data.usage_mode = draft.usage_only ? "usage_only" : "whichever_first";
   if (draft.type === "interval") {
     data.due_after = draft.due_after;
     data.due_unit = draft.due_unit;
@@ -81,6 +93,7 @@ export function draftToData(draft: Draft, original?: Chore): Record<string, unkn
       delete data.assignees;
       delete data.rotation;
     }
+    if (data.usage_mode === "whichever_first") delete data.usage_mode;
     return data;
   }
   const before = build(draftFrom(original));

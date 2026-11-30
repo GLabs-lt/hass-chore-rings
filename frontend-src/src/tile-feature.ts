@@ -9,7 +9,7 @@ import { property, state } from "lit/decorators.js";
 
 import { complete, undo } from "./actions";
 import { defineElement } from "./define";
-import { liveProgress, liveStatus, overdueBadge, relativeTime } from "./logic";
+import { liveProgress, liveStatus, overdueBadge, dueText } from "./logic";
 import { t } from "./localize";
 import "./ring";
 import { resolveAnimations } from "./ring";
@@ -94,7 +94,7 @@ export class ChoreRingsCompleteFeature extends LitElement {
     const when =
       status === "done" || status === "paused" || status === "snoozed"
         ? l(`status.${status}`)
-        : relativeTime(chore.next_due, this._now, this._lang);
+        : dueText(chore, this._now, this._lang);
     return html`<div class="feature">
       <chore-rings-ring
         .progress=${liveProgress(chore, this._now)}

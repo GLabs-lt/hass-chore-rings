@@ -22,7 +22,7 @@ Interval chore can also be due by use. Three optional settings:
 
 A completion starts a new usage count. The ring shows whichever is further
 along, time or usage. Status, notifications, the calendar and the to-do list
-work as for any other chore. End date chores can't have a usage limit.
+work as for any other chore. End date chores can't have a usage limit. Calendar rules stay deferred.
 
 In the chore form the setting sits under "More options" as "Also due after
 use": a sensor, a limit and an "Only by use" checkbox, so the form stays as

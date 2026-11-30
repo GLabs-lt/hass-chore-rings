@@ -9,10 +9,18 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.util import dt as dt_util
 import pytest
-from pytest_homeassistant_custom_component.common import async_fire_time_changed
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+    async_mock_service,
+)
 import voluptuous as vol
 
-from custom_components.chore_rings.const import DOMAIN
+from custom_components.chore_rings.const import (
+    CONF_QUIET_END,
+    CONF_QUIET_START,
+    DOMAIN,
+)
 from custom_components.chore_rings.coordinator import ChoreManager
 from custom_components.chore_rings.models import (
     ChoreState,
@@ -512,3 +520,47 @@ async def test_card_data_for_usage_chore(
     assert info["time_due"] == info["next_due"]
     await hours(hass, "unavailable")
     assert manager.describe_for_card(filter_id)["usage_available"] is False
+
+
+# --- notifications -------------------------------------------------------------
+
+
+async def test_usage_only_notifies_due_soon_then_due_once(
+    hass: HomeAssistant, freezer: FrozenDateTimeFactory
+) -> None:
+    freezer.move_to("2026-12-01 12:00:00+02:00")
+    await hass.config.async_set_time_zone("Europe/Vilnius")
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        data={"household_name": "Home"},
+        options={CONF_QUIET_START: "00:00:00", CONF_QUIET_END: "00:00:00"},
+    )
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    phone = async_mock_service(hass, "notify", "mobile_app_anna_phone")
+    hass.states.async_set("sensor.dishwasher_cycles", "0")
+    await create(
+        hass,
+        name="Clean dishwasher filter",
+        usage_entity="sensor.dishwasher_cycles",
+        usage_limit=30,
+        usage_mode="usage_only",
+        grace_period={"days": 1},
+        notifications={
+            "enabled": True,
+            "targets": ["notify.mobile_app_anna_phone"],
+            "due_soon": True,
+        },
+    )
+    await tick(hass, freezer, timedelta(days=60))
+    assert phone == []
+    hass.states.async_set("sensor.dishwasher_cycles", "25")
+    await hass.async_block_till_done()
+    assert len(phone) == 1
+    hass.states.async_set("sensor.dishwasher_cycles", "31")
+    await hass.async_block_till_done()
+    hass.states.async_set("sensor.dishwasher_cycles", "32")
+    await hass.async_block_till_done()
+    assert len(phone) == 2
+    assert "Clean dishwasher filter" in phone[1].data["message"]

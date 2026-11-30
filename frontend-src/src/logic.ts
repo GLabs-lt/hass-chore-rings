@@ -30,18 +30,43 @@ const URGENCY: Record<Status, number> = {
 
 const PRIORITY = { high: 0, normal: 1, low: 2 } as const;
 
-const ms = (iso: string | null): number => (iso ? Date.parse(iso) : NaN);
+const ms = (iso: string | null | undefined): number => (iso ? Date.parse(iso) : NaN);
 
-/** Elapsed share of the current interval, in percent (0 to 200). */
+/** Due time for sorting and grouping: chores without a date go last. */
+const dueMs = (chore: Chore): number => (chore.next_due ? ms(chore.next_due) : Infinity);
+
+/**
+ * Elapsed share of the current interval, in percent (0 to 200). For a
+ * usage chore, whichever is further along: time or use.
+ */
 export function liveProgress(chore: Chore, now: number): number {
   if (chore.status === "done") return 100;
   if (!LIVE.has(chore.status) && chore.status !== "snoozed") return chore.progress;
-  const start = ms(chore.cycle_start);
-  const due = ms(chore.next_due);
-  const span = due - start;
-  if (!(span > 0)) return now >= due ? MAX_PROGRESS : 0;
-  const value = ((now - start) / span) * 100;
+  let value = 0;
+  // Older servers sent no time_due; next_due was the time limit then.
+  const timeDue = ms(chore.time_due === undefined ? chore.next_due : chore.time_due);
+  if (!Number.isNaN(timeDue)) {
+    const start = ms(chore.cycle_start);
+    const span = timeDue - start;
+    value = span > 0 ? ((now - start) / span) * 100 : now >= timeDue ? MAX_PROGRESS : 0;
+  }
+  if (chore.usage_progress != null) value = Math.max(value, chore.usage_progress);
+  if (chore.marked_due_at && now >= ms(chore.marked_due_at)) value = Math.max(value, 100);
   return Math.min(Math.max(value, 0), MAX_PROGRESS);
+}
+
+/** "1,240 / 2,000 h": use so far against the usage limit. */
+export function usageText(chore: Chore, language = "en"): string {
+  if (chore.usage_limit == null) return "";
+  const digits = chore.usage_limit < 10 ? 1 : 0;
+  const format = new Intl.NumberFormat(language, { maximumFractionDigits: digits });
+  const unit = chore.usage_unit ? ` ${chore.usage_unit}` : "";
+  return `${format.format(chore.usage ?? 0)} / ${format.format(chore.usage_limit)}${unit}`;
+}
+
+/** When a chore is due ("in 3 days"), or its use so far when it has no date. */
+export function dueText(chore: Chore, now: number, language = "en"): string {
+  return chore.next_due ? relativeTime(chore.next_due, now, language) : usageText(chore, language);
 }
 
 /** Status at `now`, advancing past thresholds the server will cross later. */
@@ -102,12 +127,16 @@ export function sortChores(chores: Chore[], sort: SortMode, now: number): Chore[
   const copy = [...chores];
   const byName = (a: Chore, b: Chore) => a.name.localeCompare(b.name);
   if (sort === "name") return copy.sort(byName);
-  if (sort === "next_due") return copy.sort((a, b) => ms(a.next_due) - ms(b.next_due) || byName(a, b));
+  const byDue = (a: Chore, b: Chore) => {
+    const [x, y] = [dueMs(a), dueMs(b)];
+    return x === y ? 0 : x < y ? -1 : 1;
+  };
+  if (sort === "next_due") return copy.sort((a, b) => byDue(a, b) || byName(a, b));
   return copy.sort(
     (a, b) =>
       URGENCY[liveStatus(a, now)] - URGENCY[liveStatus(b, now)] ||
       PRIORITY[a.priority] - PRIORITY[b.priority] ||
-      ms(a.next_due) - ms(b.next_due) ||
+      byDue(a, b) ||
       byName(a, b),
   );
 }
@@ -125,7 +154,7 @@ export function agendaGroups(chores: Chore[], now: number): Record<AgendaGroup, 
   weekEnd.setDate(today.getDate() + 7);
   for (const chore of chores) {
     const status = liveStatus(chore, now);
-    const due = ms(chore.next_due);
+    const due = dueMs(chore);
     if (status === "overdue") groups.overdue.push(chore);
     else if (due < tomorrow.getTime() || status === "due") groups.today.push(chore);
     else if (due < weekEnd.getTime()) groups.week.push(chore);
@@ -147,7 +176,7 @@ export function groupByArea(chores: Chore[]): Map<string | null, Chore[]> {
 
 /** "+3d" style badge for overdue chores, or null. */
 export function overdueBadge(chore: Chore, now: number): string | null {
-  if (liveStatus(chore, now) !== "overdue") return null;
+  if (liveStatus(chore, now) !== "overdue" || !chore.next_due) return null;
   const late = now - ms(chore.next_due);
   const hours = late / 3_600_000;
   if (hours < 24) return `+${Math.max(1, Math.floor(hours))}h`;
@@ -246,7 +275,7 @@ export function bucket(chores: Chore[], key: "overdue" | "due_today" | "due_soon
     if (key === "overdue") return status === "overdue";
     if (key === "due_soon") return status === "due_soon";
     // Like sensor.chore_rings_due_today: due on today's date, not before.
-    const due = ms(c.next_due);
+    const due = dueMs(c);
     return status !== "overdue" && LIVE_OR_SNOOZED.has(status) && due >= start.getTime() && due < end.getTime();
   });
 }

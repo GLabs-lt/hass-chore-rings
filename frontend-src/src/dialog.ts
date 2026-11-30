@@ -10,7 +10,17 @@ import { property, query, state } from "lit/decorators.js";
 import { callChore, complete, skip, snoozeUntil, undo } from "./actions";
 import { defineElement } from "./define";
 import "./form";
-import { intervalsInDays, liveProgress, liveStatus, overdueBadge, plannedDays, relativeTime, snoozePresets, fromLocalInput } from "./logic";
+import {
+  intervalsInDays,
+  liveProgress,
+  liveStatus,
+  overdueBadge,
+  plannedDays,
+  relativeTime,
+  snoozePresets,
+  fromLocalInput,
+  usageText,
+} from "./logic";
 import { t } from "./localize";
 import "./ring";
 import type { AnimationMode, Chore, Completion, HomeAssistant } from "./types";
@@ -169,9 +179,17 @@ export class ChoreRingsDialog extends LitElement {
         <button class="icon" aria-label=${l("action.close")} @click=${this.close}>✕</button>
       </header>
       <dl>
-        ${status !== "done"
+        ${status !== "done" && chore.next_due
           ? html`<dt>${l("info.next_due")}</dt>
-              <dd>${relativeTime(chore.next_due, this.now, this._lang)} · ${new Date(chore.next_due).toLocaleString(this._lang, { dateStyle: "medium", timeStyle: "short" })}</dd>`
+              <dd>${relativeTime(chore.next_due, this.now, this._lang)} · ${new Date(chore.next_due).toLocaleString(this._lang, { dateStyle: "medium", timeStyle: "short" })}${chore.marked_due_reason === "action" ? html` · ${l("info.marked_due")}` : nothing}</dd>`
+          : nothing}
+        ${chore.usage_limit != null && status !== "done"
+          ? html`<dt>${l("info.usage")}</dt>
+              <dd class="usage">
+                ${usageText(chore, this._lang)} · ${Math.round(chore.usage_progress ?? 0)}%${chore.usage_available === false
+                  ? html` · <span class="warn">${l("info.usage_unavailable")}</span>`
+                  : nothing}
+              </dd>`
           : nothing}
         <dt>${l("info.last_done")}</dt>
         <dd>
@@ -392,6 +410,9 @@ export class ChoreRingsDialog extends LitElement {
     }
     dd {
       margin: 0;
+    }
+    .warn {
+      color: var(--warning-color, #ffa600);
     }
     .notes {
       white-space: pre-wrap;

@@ -33,8 +33,11 @@ history tab.
 - The **+** button adds a chore: a name, an emoji (picked from a list or
   typed in, and guessed from the name until you pick one), **Repeats** with
   "Every N units" (or "Due by" a date when it doesn't repeat) and the area.
-  **More options** holds who does it, start, fixed schedule, extra time before
-  overdue, effort, important and notes.
+  **More options** holds who does it, start, fixed schedule, "also due after
+  use" (a sensor and a limit, see [Due by use](chores.md#due-by-use)), extra
+  time before overdue, effort, important and notes.
+- A chore due by use shows its use so far in the details dialog
+  ("1,240 / 2,000 h · 62%"), and in place of the date when it has none.
 - With no chores yet, a card shows an **Add chore** button instead.
 
 ## Options

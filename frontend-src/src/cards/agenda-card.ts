@@ -9,7 +9,7 @@ import { state } from "lit/decorators.js";
 
 import { ChoreCardBase } from "../base";
 import { defineElement } from "../define";
-import { agendaGroups, filterChores, liveStatus, relativeTime, type AgendaGroup } from "../logic";
+import { agendaGroups, filterChores, liveStatus, type AgendaGroup, dueText } from "../logic";
 import type { CardConfig, Chore } from "../types";
 
 const SWIPE_PX = 80;
@@ -130,7 +130,7 @@ export class ChoreRingsAgendaCard extends ChoreCardBase {
           <div class="sub">
             ${status === "scheduled" || status === "paused" || status === "out_of_season" || status === "snoozed"
               ? this.l(`status.${status}`)
-              : relativeTime(chore.next_due, this.now, this.uiLang)}
+              : dueText(chore, this.now, this.uiLang)}
           </div>
         </div>
       </div>

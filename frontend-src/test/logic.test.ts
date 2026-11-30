@@ -7,6 +7,7 @@ import { draftFrom as draftFromChore, draftToData, setRepeats } from "../src/for
 import {
   agendaGroups,
   bucket,
+  dueText,
   filterChores,
   groupByDay,
   intervalsInDays,
@@ -17,6 +18,7 @@ import {
   responsible,
   snoozePresets,
   sortChores,
+  usageText,
 } from "../src/logic";
 import { t } from "../src/localize";
 import { choreForEntity } from "../src/tile-feature-logic";
@@ -67,6 +69,16 @@ function chore(overrides: Partial<Chore> = {}): Chore {
     season: null,
     undo_until: null,
     entity_id: "sensor.water_plants_status",
+    time_due: iso(T0 + 10 * DAY),
+    usage_entity: null,
+    usage_limit: null,
+    usage_mode: null,
+    usage: null,
+    usage_progress: null,
+    usage_unit: null,
+    usage_available: null,
+    marked_due_at: null,
+    marked_due_reason: null,
     ...overrides,
   };
 }
@@ -323,4 +335,90 @@ test("an interval chore that didn't repeat keeps its due-after when edited", () 
 
 test("an end-date chore shows Repeats off", () => {
   assert.equal(draftFromChore(chore({ type: "end_date", repeats: true, end: iso(T0 + DAY) })).repeats, false);
+});
+
+/** A usage-only chore below its limit: no date, progress from use. */
+function usageOnly(overrides: Partial<Chore> = {}): Chore {
+  return chore({
+    name: "Dishwasher filter",
+    next_due: null,
+    time_due: null,
+    days_until_due: null,
+    overdue_from: null,
+    due_soon_from: null,
+    usage_entity: "sensor.dishwasher_cycles",
+    usage_limit: 30,
+    usage_mode: "usage_only",
+    usage: 12,
+    usage_progress: 40,
+    usage_unit: "cycles",
+    usage_available: true,
+    ...overrides,
+  });
+}
+
+test("usage chores show whichever is further along, time or use", () => {
+  const c = chore({ usage_limit: 2000, usage: 1500, usage_progress: 75 });
+  assert.equal(liveProgress(c, T0 + 2 * DAY), 75);
+  assert.equal(liveProgress(c, T0 + 9 * DAY), 90);
+  assert.equal(liveProgress(usageOnly(), T0 + 400 * DAY), 40);
+  // Marked due (by the limit or mark_due): at least a full ring.
+  const marked = chore({ marked_due_at: iso(T0 + DAY), next_due: iso(T0 + DAY), status: "due" });
+  assert.equal(liveProgress(marked, T0 + 2 * DAY), 100);
+});
+
+test("usage-only chores without a date stay put and sort last", () => {
+  const u = usageOnly();
+  assert.equal(liveStatus(u, T0 + 400 * DAY), "on_track");
+  assert.equal(liveStatus(usageOnly({ status: "due_soon", due_soon_from: iso(T0) }), T0 + DAY), "due_soon");
+  assert.equal(overdueBadge(u, T0 + 400 * DAY), null);
+  const dated = chore({ name: "Zebra" });
+  assert.deepEqual(
+    sortChores([u, dated], "next_due", T0).map((c) => c.name),
+    ["Zebra", "Dishwasher filter"],
+  );
+  assert.deepEqual(
+    sortChores([u, dated], "urgency", T0).map((c) => c.name),
+    ["Zebra", "Dishwasher filter"],
+  );
+  assert.deepEqual(agendaGroups([u], T0).later.map((c) => c.name), ["Dishwasher filter"]);
+  assert.deepEqual(bucket([u], "due_today", T0), []);
+});
+
+test("due text falls back to the use so far", () => {
+  assert.equal(usageText(usageOnly(), "en"), "12 / 30 cycles");
+  assert.equal(dueText(usageOnly(), T0, "en"), "12 / 30 cycles");
+  assert.equal(usageText(usageOnly({ usage: 1240.4, usage_limit: 2000, usage_unit: "h" }), "en"), "1,240 / 2,000 h");
+  assert.equal(usageText(usageOnly({ usage: 0.25, usage_limit: 5, usage_unit: null }), "en"), "0.3 / 5");
+  assert.equal(dueText(chore(), T0, "en"), "next week");
+  assert.equal(usageText(chore(), "en"), "");
+});
+
+test("the form sends usage settings only for interval chores", () => {
+  const draft = {
+    ...draftFromChore(),
+    name: "Recuperator filter",
+    due_after: 6,
+    due_unit: "month" as const,
+    usage_entity: "sensor.fan_hours",
+    usage_limit: "2000",
+  };
+  const data = draftToData(draft);
+  assert.equal(data.usage_entity, "sensor.fan_hours");
+  assert.equal(data.usage_limit, 2000);
+  assert.equal("usage_mode" in data, false);
+  assert.equal(draftToData({ ...draft, usage_only: true }).usage_mode, "usage_only");
+  assert.equal("usage_entity" in draftToData({ ...draft, usage_entity: "" }), false);
+
+  const original = chore({ usage_entity: "sensor.fan_hours", usage_limit: 2000, usage_mode: "whichever_first" });
+  const edit = draftFromChore(original);
+  assert.equal(edit.usage_limit, "2000");
+  assert.deepEqual(draftToData(edit, original), {});
+  assert.deepEqual(draftToData({ ...edit, usage_only: true }, original), { usage_mode: "usage_only" });
+  assert.deepEqual(draftToData({ ...edit, usage_entity: "" }, original), { usage_entity: null, usage_limit: null });
+  // Turning Repeats off makes an end date chore, which can't be due by use.
+  const ended = setRepeats(edit, false, original, T0);
+  const cleared = draftToData(ended, original);
+  assert.equal(cleared.usage_entity, null);
+  assert.equal(cleared.usage_limit, null);
 });

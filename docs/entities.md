@@ -10,9 +10,9 @@ area is used for grouping and filtering.
 
 | Entity | State | Notes |
 |---|---|---|
-| `sensor.<chore>_status` | `scheduled`, `on_track`, `due_soon`, `due`, `overdue`, `snoozed`, `paused`, `out_of_season`, `done` | Attributes: `chore_id`, `progress`, `next_due`, `last_completed`, `last_completed_by`, `days_until_due`, `streak`, `area`, `labels`, `emoji`, `priority`, `snoozed_until`, `assignee`, `assignees` |
+| `sensor.<chore>_status` | `scheduled`, `on_track`, `due_soon`, `due`, `overdue`, `snoozed`, `paused`, `out_of_season`, `done` | Attributes: `chore_id`, `progress`, `next_due`, `last_completed`, `last_completed_by`, `days_until_due`, `streak`, `area`, `labels`, `emoji`, `priority`, `snoozed_until`, `assignee`, `assignees`; for a chore due by use also `usage`, `usage_limit`, `usage_progress`, and `marked_due_at` once it was made due by use or `mark_due` |
 | `sensor.<chore>_progress` | 0 to 200 (%) | For gauges and statistics graphs |
-| `sensor.<chore>_next_due` | timestamp | Empty once a one-off chore is done |
+| `sensor.<chore>_next_due` | timestamp | Empty once a one-off chore is done, and for a usage-only chore below its limit |
 | `binary_sensor.<chore>_overdue` | on / off | Problem device class; an easy automation trigger |
 | `button.<chore>_complete` | | Completes as the user who pressed it |
 | `button.<chore>_snooze` | | Snoozes by the chore's snooze duration |
