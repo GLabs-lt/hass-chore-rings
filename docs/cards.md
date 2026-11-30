@@ -25,6 +25,10 @@ as rows (with due date, area, who and status) or as rings grouped by area, the
 same tiles as the grid card. Hold and tap work the same in both. Each browser
 remembers its own choice; the list is the default.
 
+| List | Rings |
+|---|---|
+| ![The Chores panel as a list](screenshots/panel-list.png) | ![The Chores panel as rings](screenshots/panel-rings.png) |
+
 ## Using the cards
 
 - **Hold** a ring to complete the chore. A thin inner ring fills while you
