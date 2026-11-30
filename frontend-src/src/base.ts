@@ -10,7 +10,7 @@ import { property, query, state } from "lit/decorators.js";
 import { callChore, complete, skip, snoozeUntil, undo, undoThen } from "./actions";
 import "./dialog";
 import type { ChoreRingsDialog, DialogMode } from "./dialog";
-import { liveProgress, liveStatus, overdueBadge } from "./logic";
+import { dueText, liveProgress, liveStatus, overdueBadge } from "./logic";
 import { t } from "./localize";
 import "./menu";
 import type { MenuAction } from "./menu";
@@ -194,6 +194,31 @@ export abstract class ChoreCardBase extends LitElement {
     </div>`;
   }
 
+  /**
+   * A ring with the chore's name and when it's due under it: one tile of the
+   * grid card, and of the panel's rings view.
+   */
+  protected renderTile(chore: Chore, size: number, index: number, options: { labels?: boolean; compact?: boolean } = {}) {
+    const status = liveStatus(chore, this.now);
+    const idle = ["scheduled", "paused", "out_of_season", "done"].includes(status);
+    return html`<div class="tile">
+      ${this.renderRing(chore, size, index)}
+      ${options.labels === false
+        ? nothing
+        : html`<div class="name">${chore.name}</div>
+            ${options.compact
+              ? nothing
+              : html`<div class="sub">${idle ? this.l(`status.${status}`) : dueText(chore, this.now, this.uiLang)}</div>`}`}
+    </div>`;
+  }
+
+  /** Tiles in a responsive grid sized to the ring. */
+  protected renderTiles(chores: Chore[], size: number, start = 0, options: { labels?: boolean; compact?: boolean } = {}) {
+    return html`<div class="grid ${options.compact ? "compact" : ""}" style="--ring-size:${size}px">
+      ${chores.map((chore, i) => this.renderTile(chore, size, start + i, options))}
+    </div>`;
+  }
+
   protected renderDialog() {
     return html`<chore-rings-dialog
       .hass=${this.hass}
@@ -294,6 +319,21 @@ export abstract class ChoreCardBase extends LitElement {
       font-size: 12px;
       color: var(--secondary-text-color);
       text-align: center;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(calc(var(--ring-size) + 24px), 1fr));
+      gap: 16px 8px;
+    }
+    .grid.compact {
+      gap: 8px 4px;
+    }
+    .tile {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
     }
   `;
 }

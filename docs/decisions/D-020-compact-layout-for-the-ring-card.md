@@ -1,5 +1,5 @@
 ---
-id: D-019
+id: D-020
 title: Compact layout for the ring card
 status: proposed
 date: 2026-11-30
@@ -8,7 +8,7 @@ supersedes: []
 superseded_by: null
 ---
 
-# D-019: Compact layout for the ring card
+# D-020: Compact layout for the ring card
 
 ## Proposal
 

@@ -1,7 +1,8 @@
 /**
  * <chore-rings-panel>: the "Chores" sidebar panel. A searchable, filterable
  * list of every chore (tap for details, edit and history; hold the ring to
- * complete), an add button, and a household history tab.
+ * complete), shown as rows or as a grid of rings, an add button, and a
+ * household history tab.
  */
 
 import { css, html, nothing } from "lit";
@@ -11,7 +12,16 @@ import { ChoreCardBase } from "./base";
 import "./cards/history-card";
 import { defineElement } from "./define";
 import { personName } from "./dialog";
-import { filterChores, liveStatus, responsible, dueText } from "./logic";
+import {
+  dueText,
+  filterChores,
+  groupByArea,
+  liveStatus,
+  loadPanelView,
+  responsible,
+  savePanelView,
+  type PanelView,
+} from "./logic";
 import type { CardConfig, Chore, Status } from "./types";
 
 type Tab = "chores" | "history";
@@ -27,6 +37,7 @@ export class ChoreRingsPanel extends ChoreCardBase {
   @state() private _area = "";
   @state() private _person = "";
   @state() private _status = "";
+  @state() private _view: PanelView = loadPanelView();
 
   constructor() {
     super();
@@ -115,14 +126,53 @@ export class ChoreRingsPanel extends ChoreCardBase {
           <option value="">${this.l("panel.any_status")}</option>
           ${STATUSES.map((s) => html`<option value=${s} ?selected=${this._status === s}>${this.l(`status.${s}`)}</option>`)}
         </select>
+        <div class="view" role="group" aria-label=${this.l("panel.view")}>
+          ${(
+            [
+              ["list", "mdi:format-list-bulleted"],
+              ["rings", "mdi:circle-double"],
+            ] as [PanelView, string][]
+          ).map(
+            ([view, icon]) => html`<button
+              aria-label=${this.l(`panel.view_${view}`)}
+              title=${this.l(`panel.view_${view}`)}
+              aria-pressed=${this._view === view ? "true" : "false"}
+              class=${this._view === view ? "on" : ""}
+              @click=${() => this._setView(view)}
+            >
+              <ha-icon .icon=${icon}></ha-icon>
+            </button>`,
+          )}
+        </div>
         <button class="add-chore" @click=${() => this.openDialog("create")}>+ ${this.l("action.create")}</button>
       </div>
       ${this.snapshot!.household_paused ? html`<div class="banner">${this.l("info.vacation")}</div>` : nothing}
-      <div class="list">
-        ${chores.length
-          ? chores.map((chore, index) => this._row(chore, index))
-          : this.renderEmpty("info.no_chores")}
-      </div>`;
+      ${!chores.length
+        ? html`<div class="list">${this.renderEmpty("info.no_chores")}</div>`
+        : this._view === "rings"
+          ? this._renderRings(chores)
+          : html`<div class="list">${chores.map((chore, index) => this._row(chore, index))}</div>`}`;
+  }
+
+  private _setView(view: PanelView): void {
+    this._view = view;
+    savePanelView(view);
+  }
+
+  /** The rings view: the grid card's tiles, grouped by area. */
+  private _renderRings(chores: Chore[]) {
+    const size = this.narrow ? 64 : 80;
+    let index = 0;
+    return html`<div class="rings">
+      ${[...groupByArea(chores)].map(([area, list]) => {
+        const tiles = this.renderTiles(list, size, index);
+        index += list.length;
+        return html`<section>
+          <h3>${area ? (this.hass?.areas?.[area]?.name ?? area) : this.l("info.no_area")}</h3>
+          ${tiles}
+        </section>`;
+      })}
+    </div>`;
   }
 
   private _row(chore: Chore, index: number) {
@@ -231,6 +281,38 @@ export class ChoreRingsPanel extends ChoreCardBase {
         cursor: pointer;
         color: var(--text-primary-color, #fff);
         background: var(--primary-color, #03a9f4);
+      }
+      .view {
+        display: flex;
+        border: 1px solid var(--divider-color, #e0e0e0);
+        border-radius: 8px;
+        overflow: hidden;
+        background: var(--card-background-color, #fff);
+      }
+      .view button {
+        display: flex;
+        align-items: center;
+        border: none;
+        padding: 0 10px;
+        cursor: pointer;
+        color: var(--secondary-text-color);
+        background: none;
+        --mdc-icon-size: 20px;
+      }
+      .view button.on {
+        color: var(--primary-color, #03a9f4);
+        background: var(--secondary-background-color, #f5f5f5);
+      }
+      .rings {
+        background: var(--card-background-color, #fff);
+        border-radius: var(--ha-card-border-radius, 12px);
+        padding: 4px 16px 16px;
+      }
+      .rings h3 {
+        margin: 12px 0 8px;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--secondary-text-color);
       }
       .banner {
         margin-bottom: 12px;

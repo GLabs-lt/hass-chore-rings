@@ -153,10 +153,10 @@ Layout of `frontend-src/src/`:
 - `define.ts`: defines the custom elements once Home Assistant's element registry is in place
 - `store.ts`: one shared `chore_rings/subscribe` subscription per connection
 - `ring.ts`: the ring element and its animations (stroke-dashoffset, colour, opacity)
-- `base.ts`: shared card behaviour (30 s clock paused off screen, mini menu, dialog)
+- `base.ts`: shared card behaviour (30 s clock paused off screen, mini menu, dialog, ring tiles)
 - `cards/`: the cards; `dialog.ts`, `form.ts`, `menu.ts`: details, chore form, mini menu
 - `editor.ts`: visual card editors on `<ha-form>`
-- `panel.ts`: the "Chores" sidebar panel; `tile-feature.ts`: the tile card feature
+- `panel.ts`: the "Chores" sidebar panel (list or rings view, kept in `localStorage`); `tile-feature.ts`: the tile card feature
 - `localize.ts`: card UI text
 
 ## Brand images

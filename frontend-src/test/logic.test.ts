@@ -13,9 +13,12 @@ import {
   intervalsInDays,
   liveProgress,
   liveStatus,
+  loadPanelView,
   overdueBadge,
+  PANEL_VIEW_KEY,
   plannedDays,
   responsible,
+  savePanelView,
   snoozePresets,
   sortChores,
   statusLine,
@@ -442,4 +445,34 @@ test("the compact status line shows use for a chore without a date", () => {
     "1,240 / 2,000 h",
   );
   assert.equal(statusLine(usageOnly({ status: "due", usage: 31, usage_progress: 103 }), T0, "en"), "Due · 31 / 30 cycles");
+});
+
+test("the panel remembers list or rings view, and falls back to the list", () => {
+  const items = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+  };
+  assert.equal(loadPanelView(storage), "list");
+  savePanelView("rings", storage);
+  assert.equal(items.get(PANEL_VIEW_KEY), "rings");
+  assert.equal(loadPanelView(storage), "rings");
+  savePanelView("list", storage);
+  assert.equal(loadPanelView(storage), "list");
+  items.set(PANEL_VIEW_KEY, "something else");
+  assert.equal(loadPanelView(storage), "list");
+
+  // Blocked storage (private mode) never breaks the panel.
+  const blocked = {
+    getItem: () => {
+      throw new Error("SecurityError");
+    },
+    setItem: () => {
+      throw new Error("QuotaExceededError");
+    },
+  };
+  assert.equal(loadPanelView(blocked), "list");
+  assert.doesNotThrow(() => savePanelView("rings", blocked));
+  // Node has no localStorage: the default storage is simply missing.
+  assert.equal(loadPanelView(), "list");
 });

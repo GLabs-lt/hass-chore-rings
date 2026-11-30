@@ -20,7 +20,14 @@ done button, with Undo right after.
 
 **Chores panel:** the "Chores" sidebar entry lists every chore with search and
 filters (area, person, status), adds and edits chores, and has a household
-history tab.
+history tab. The **List / Rings** switch next to the filters shows the chores
+as rows (with due date, area, who and status) or as rings grouped by area, the
+same tiles as the grid card. Hold and tap work the same in both. Each browser
+remembers its own choice; the list is the default.
+
+| List | Rings |
+|---|---|
+| ![The Chores panel as a list](screenshots/panel-list.png) | ![The Chores panel as rings](screenshots/panel-rings.png) |
 
 ## Using the cards
 
