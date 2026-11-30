@@ -40,6 +40,20 @@ class RepeatFrom(StrEnum):
     FIXED_INTERVAL = "fixed_interval"
 
 
+class UsageMode(StrEnum):
+    """How a usage limit combines with the time limit (D-015)."""
+
+    WHICHEVER_FIRST = "whichever_first"
+    USAGE_ONLY = "usage_only"
+
+
+class DueReason(StrEnum):
+    """Why a chore was made due ahead of its time limit."""
+
+    USAGE = "usage"
+    ACTION = "action"
+
+
 class Priority(StrEnum):
     """Chore priority; affects sort order."""
 
@@ -235,11 +249,29 @@ class Chore:
     season: Season | None = None
     notifications: Notifications = field(default_factory=Notifications)
     created_at: datetime | None = None
+    # Interval chores: also due after this much use of a sensor (D-015).
+    usage_entity: str | None = None
+    usage_limit: float | None = None
+    usage_mode: UsageMode = UsageMode.WHICHEVER_FIRST
 
     @property
     def is_repeating(self) -> bool:
         """Return True for an interval chore that repeats."""
         return self.type is ChoreType.INTERVAL and self.repeats
+
+    @property
+    def tracks_usage(self) -> bool:
+        """Return True if the chore has a usage limit."""
+        return (
+            self.type is ChoreType.INTERVAL
+            and self.usage_entity is not None
+            and self.usage_limit is not None
+        )
+
+    @property
+    def usage_only(self) -> bool:
+        """Return True if only use, not time, makes the chore due (D-017)."""
+        return self.tracks_usage and self.usage_mode is UsageMode.USAGE_ONLY
 
     def as_dict(self) -> dict[str, Any]:
         """Serialise for the store."""
@@ -274,6 +306,9 @@ class Chore:
             ),
             "notifications": self.notifications.as_dict(),
             "created_at": _iso(self.created_at),
+            "usage_entity": self.usage_entity,
+            "usage_limit": self.usage_limit,
+            "usage_mode": self.usage_mode.value,
         }
 
     @classmethod
@@ -311,6 +346,11 @@ class Chore:
             season=Season(season[0], season[1]) if season else None,
             notifications=Notifications.from_dict(data.get("notifications")),
             created_at=_dt(data.get("created_at")),
+            usage_entity=data.get("usage_entity"),
+            usage_limit=data.get("usage_limit"),
+            usage_mode=UsageMode(
+                data.get("usage_mode", UsageMode.WHICHEVER_FIRST.value)
+            ),
         )
 
     def updated(self, **changes: Any) -> Chore:
@@ -349,6 +389,12 @@ class ChoreState:
     # Notification stages already sent this cycle, and when the last went out.
     notified: list[str] = field(default_factory=list)
     last_notified: datetime | None = None
+    # Usage chores (D-016): use counted this cycle and the last good reading.
+    usage: float = 0.0
+    usage_reading: float | None = None
+    # Made due ahead of the time limit, by the usage limit or mark_due.
+    marked_due_at: datetime | None = None
+    marked_due_reason: DueReason | None = None
 
     def as_dict(self) -> dict[str, Any]:
         """Serialise for the store."""
@@ -370,6 +416,12 @@ class ChoreState:
             "last_status": self.last_status,
             "notified": list(self.notified),
             "last_notified": _iso(self.last_notified),
+            "usage": self.usage,
+            "usage_reading": self.usage_reading,
+            "marked_due_at": _iso(self.marked_due_at),
+            "marked_due_reason": (
+                self.marked_due_reason.value if self.marked_due_reason else None
+            ),
         }
 
     @classmethod
@@ -397,6 +449,14 @@ class ChoreState:
             last_status=data.get("last_status"),
             notified=list(data.get("notified") or []),
             last_notified=_dt(data.get("last_notified")),
+            usage=data.get("usage", 0.0),
+            usage_reading=data.get("usage_reading"),
+            marked_due_at=_dt(data.get("marked_due_at")),
+            marked_due_reason=(
+                DueReason(data["marked_due_reason"])
+                if data.get("marked_due_reason")
+                else None
+            ),
         )
 
     def copy(self) -> ChoreState:
@@ -416,6 +476,8 @@ class Completion:
     completed_by: str | None = None
     note: str | None = None
     was_overdue_by: float = 0.0
+    # Use counted in the cycle this completion ended, for usage chores.
+    usage: float | None = None
     # Chore state before this completion, so Undo can restore it exactly.
     previous_state: dict[str, Any] | None = None
 
@@ -430,6 +492,7 @@ class Completion:
             "completed_by": self.completed_by,
             "note": self.note,
             "was_overdue_by": self.was_overdue_by,
+            "usage": self.usage,
             "previous_state": self.previous_state,
         }
 
@@ -449,6 +512,7 @@ class Completion:
             completed_by=data.get("completed_by"),
             note=data.get("note"),
             was_overdue_by=data.get("was_overdue_by", 0.0),
+            usage=data.get("usage"),
             previous_state=data.get("previous_state"),
         )
 

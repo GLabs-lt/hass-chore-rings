@@ -240,7 +240,11 @@ class Notifier:
                     )
 
     def _cycle_key(self, chore_id: str) -> str:
-        return f"cycle:{self.manager.evaluation(chore_id).due.isoformat()}"
+        due = self.manager.evaluation(chore_id).due
+        if due is None:
+            # A usage-only chore below its limit: one cycle per completion.
+            return f"cycle:{self.manager.state(chore_id).cycle_start.isoformat()}"
+        return f"cycle:{due.isoformat()}"
 
     def _reset_cycle(self, chore_id: str) -> None:
         """Forget what was sent once the chore moved to a new due date."""
@@ -486,7 +490,7 @@ class Notifier:
         if chore.area_id:
             entry = ar.async_get(self.hass).async_get_area(chore.area_id)
             area = entry.name if entry else chore.area_id
-        days_overdue = max(-ev.days_until_due, 0)
+        days_overdue = max(-(ev.days_until_due or 0), 0)
         return {
             "name": chore.name,
             "emoji": chore.emoji or "",
@@ -494,7 +498,7 @@ class Notifier:
             "days": days_overdue,
             "days_overdue": days_overdue,
             "days_until_due": ev.days_until_due,
-            "due": dt_util.as_local(ev.due).strftime("%H:%M"),
+            "due": dt_util.as_local(ev.due).strftime("%H:%M") if ev.due else "",
             "assignee": self.assignee_name(chore),
         }
 

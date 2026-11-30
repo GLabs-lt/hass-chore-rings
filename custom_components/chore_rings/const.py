@@ -47,7 +47,7 @@ PROGRESS_STEP_SHORT: Final = timedelta(minutes=1)
 
 STORAGE_KEY: Final = f"{DOMAIN}.chores"
 STORAGE_VERSION: Final = 1
-STORAGE_MINOR_VERSION: Final = 2
+STORAGE_MINOR_VERSION: Final = 3
 
 # Dispatcher signals
 SIGNAL_CHORE_ADDED: Final = f"{DOMAIN}_chore_added"

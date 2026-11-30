@@ -77,7 +77,7 @@ class ChoresTodoList(ChoreRingsEntity, TodoListEntity):
                         if done
                         else TodoItemStatus.NEEDS_ACTION
                     ),
-                    due=None if done else dt_util.as_local(ev.due),
+                    due=None if done or ev.due is None else dt_util.as_local(ev.due),
                     description=chore.notes,
                 )
             )
@@ -130,7 +130,11 @@ class ChoresTodoList(ChoreRingsEntity, TodoListEntity):
                 changes["name"] = name
         if item.description != chore.notes:
             changes["notes"] = item.description
-        if chore.type is ChoreType.END_DATE and item.due is not None:
+        if (
+            chore.type is ChoreType.END_DATE
+            and item.due is not None
+            and ev.due is not None
+        ):
             end = (
                 dt_util.as_utc(item.due)
                 if isinstance(item.due, datetime)
