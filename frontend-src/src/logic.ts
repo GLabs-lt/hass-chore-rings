@@ -281,3 +281,36 @@ export function bucket(chores: Chore[], key: "overdue" | "due_today" | "due_soon
 }
 
 const LIVE_OR_SNOOZED: ReadonlySet<Status> = new Set([...LIVE, "snoozed"]);
+
+/** How the panel shows chores: rows with details, or a grid of rings. */
+export type PanelView = "list" | "rings";
+export const PANEL_VIEW_KEY = "chore_rings.panel_view";
+
+type ViewStorage = Pick<Storage, "getItem" | "setItem">;
+
+function viewStorage(storage?: ViewStorage): ViewStorage | undefined {
+  if (storage) return storage;
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The view this browser last picked; the list until one is picked. */
+export function loadPanelView(storage?: ViewStorage): PanelView {
+  try {
+    return viewStorage(storage)?.getItem(PANEL_VIEW_KEY) === "rings" ? "rings" : "list";
+  } catch {
+    return "list";
+  }
+}
+
+/** Remember the view in this browser. Blocked storage just forgets it. */
+export function savePanelView(view: PanelView, storage?: ViewStorage): void {
+  try {
+    viewStorage(storage)?.setItem(PANEL_VIEW_KEY, view);
+  } catch {
+    // Private mode or blocked site data: the choice lasts for this visit only.
+  }
+}
