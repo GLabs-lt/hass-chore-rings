@@ -15,7 +15,7 @@ import "./panel";
 import { registerTileFeature } from "./tile-feature";
 import { t } from "./localize";
 
-export const CARD_VERSION = "0.9.0";
+export const CARD_VERSION = "0.9.1";
 
 interface CustomCardEntry {
   type: string;
