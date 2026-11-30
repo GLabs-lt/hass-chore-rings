@@ -1,7 +1,7 @@
 ---
 id: D-017
 title: Usage-only chores have no date until due
-status: proposed
+status: accepted
 date: 2026-11-30
 tags: [scheduling, usage]
 supersedes: []
@@ -10,7 +10,7 @@ superseded_by: null
 
 # D-017: Usage-only chores have no date until due
 
-## Proposal
+## Decision
 
 A chore with `usage_mode: usage_only` has no due date until its usage limit
 is reached: the next due sensor is unknown, there is no calendar event, the

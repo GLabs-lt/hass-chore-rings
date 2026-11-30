@@ -1,7 +1,7 @@
 ---
 id: D-016
 title: How usage is counted
-status: proposed
+status: accepted
 date: 2026-11-30
 tags: [scheduling, usage]
 supersedes: []
@@ -10,7 +10,7 @@ superseded_by: null
 
 # D-016: How usage is counted
 
-## Proposal
+## Decision
 
 The chore keeps the use counted so far in this cycle and the sensor's last
 good reading, and adds each increase as it arrives:
