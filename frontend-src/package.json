@@ -1,6 +1,6 @@
 {
   "name": "chore-rings-cards",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "private": true,
   "description": "Lovelace cards for the Chore Rings Home Assistant integration",
   "license": "MIT",
