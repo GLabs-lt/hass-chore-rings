@@ -44,6 +44,9 @@ const en = {
     all_areas: "All areas",
     everyone: "Everyone",
     any_status: "Any status",
+    view: "View",
+    view_list: "List",
+    view_rings: "Rings",
   },
   history: { today: "Today", yesterday: "Yesterday", late: "late", someone: "Someone" },
   action: {

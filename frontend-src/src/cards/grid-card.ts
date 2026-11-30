@@ -4,7 +4,7 @@ import { css, html, nothing } from "lit";
 
 import { ChoreCardBase } from "../base";
 import { defineElement } from "../define";
-import { filterChores, groupByArea, liveStatus, dueText } from "../logic";
+import { filterChores, groupByArea } from "../logic";
 import type { CardConfig, Chore } from "../types";
 
 @defineElement("chore-rings-grid-card")
@@ -36,11 +36,13 @@ export class ChoreRingsGridCard extends ChoreCardBase {
     const chores = filterChores(this.snapshot!.chores, this.config, this.now);
     const size = this.config.ring_size ?? (this.config.compact ? 56 : 80);
     const grouped = this.config.group_by_area !== false;
+    const options = { labels: this.config.show_labels !== false, compact: this.config.compact };
     let index = 0;
-    const tiles = (list: Chore[]) =>
-      html`<div class="grid ${this.config.compact ? "compact" : ""}" style="--ring-size:${size}px">
-        ${list.map((chore) => this._tile(chore, size, index++))}
-      </div>`;
+    const tiles = (list: Chore[]) => {
+      const out = this.renderTiles(list, size, index, options);
+      index += list.length;
+      return out;
+    };
     const header =
       this.config.title || this.config.show_add
         ? html`<div class="card-header">
@@ -71,23 +73,6 @@ export class ChoreRingsGridCard extends ChoreCardBase {
     </ha-card>`;
   }
 
-  private _tile(chore: Chore, size: number, index: number) {
-    const status = liveStatus(chore, this.now);
-    return html`<div class="tile">
-      ${this.renderRing(chore, size, index)}
-      ${this.config.show_labels === false
-        ? nothing
-        : html`<div class="name">${chore.name}</div>
-            ${this.config.compact
-              ? nothing
-              : html`<div class="sub">
-                  ${status === "scheduled" || status === "paused" || status === "out_of_season"
-                    ? this.l(`status.${status}`)
-                    : dueText(chore, this.now, this.uiLang)}
-                </div>`}`}
-    </div>`;
-  }
-
   static styles = [
     ChoreCardBase.baseStyles,
     css`
@@ -99,21 +84,6 @@ export class ChoreRingsGridCard extends ChoreCardBase {
         font-size: 14px;
         font-weight: 500;
         color: var(--secondary-text-color);
-      }
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(calc(var(--ring-size) + 24px), 1fr));
-        gap: 16px 8px;
-      }
-      .grid.compact {
-        gap: 8px 4px;
-      }
-      .tile {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 4px;
-        min-width: 0;
       }
       .banner {
         margin: 8px 16px 0;
