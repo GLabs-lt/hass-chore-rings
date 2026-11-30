@@ -4,6 +4,7 @@
  * is unit tested with node's test runner.
  */
 
+import { t } from "./localize";
 import type { Chore, FilterConfig, SortMode, Status } from "./types";
 
 export const MAX_PROGRESS = 200;
@@ -67,6 +68,20 @@ export function usageText(chore: Chore, language = "en"): string {
 /** When a chore is due ("in 3 days"), or its use so far when it has no date. */
 export function dueText(chore: Chore, now: number, language = "en"): string {
   return chore.next_due ? relativeTime(chore.next_due, now, language) : usageText(chore, language);
+}
+
+/**
+ * One short line for a compact card: when a live chore is due ("in 3 days",
+ * or its use so far), led by the status once it is due or overdue
+ * ("Overdue · yesterday"), and just the status otherwise ("Paused").
+ */
+export function statusLine(chore: Chore, now: number, language = "en"): string {
+  const status = liveStatus(chore, now);
+  const label = t(language, `status.${status}`);
+  if (!LIVE.has(status)) return label;
+  const due = dueText(chore, now, language);
+  if (status === "on_track" || status === "due_soon") return due || label;
+  return due ? `${label} · ${due}` : label;
 }
 
 /** Status at `now`, advancing past thresholds the server will cross later. */

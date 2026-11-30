@@ -6,7 +6,7 @@ visual editor.
 
 | Card | Shows |
 |---|---|
-| `custom:chore-rings-card` | One chore: big ring, emoji, next due, who did it last |
+| `custom:chore-rings-card` | One chore: big ring, emoji, next due, who did it last. `compact: true` makes it one short row |
 | `custom:chore-rings-grid-card` | Rings for a filter, grouped by area, overdue first |
 | `custom:chore-rings-agenda-card` | Overdue / Today / This week / Later list with small rings |
 | `custom:chore-rings-person-card` | One person's chores, on-time streak and completions this week |
@@ -56,7 +56,7 @@ history tab.
 | `group_by_area` | grid | On by default |
 | `limit` | history | Number of completions, default 20 |
 | `ring_size` | ring cards | In pixels |
-| `compact` | grid, agenda | Smaller rings and rows |
+| `compact` | single, grid, agenda | Smaller rings and rows; the single card becomes [one short row](#compact-ring-card) |
 | `show_labels` | single, grid | Set `false` to hide chore names |
 | `show_add` | grid, agenda | Show the + button |
 | `hold_time` | ring cards | Milliseconds to hold to complete, default 500 |
@@ -70,6 +70,22 @@ title: Needs attention
 hide_on_track: true
 area: [kitchen]
 animations: full
+```
+
+## Compact ring card
+
+Turn on **Compact** in the ring card's editor (or set `compact: true`) for a
+card one row high: a small ring with the emoji, the chore name and one status
+line, such as "next week", "Overdue · yesterday" or, for a chore due by use
+with no date, "1,240 / 2,000 h". Hold the ring to complete, tap the ring or
+the name for details. The ring is 40 px unless `ring_size` says otherwise.
+
+![Compact ring cards](screenshots/compact-card.png)
+
+```yaml
+type: custom:chore-rings-card
+chore_id: 0c4f2e6a9b1d4d7e8f3a5b2c1d0e9f8a  # pick the chore in the editor
+compact: true
 ```
 
 ## Animations

@@ -31,7 +31,7 @@ onboarding through its API, and drives the UI with Playwright. It covers:
 
 - adding the integration, the chore form (emoji picker, Repeats, More
   options), the Chores panel and the options flow
-- the agenda, ring, summary, grid, person and history cards and the tile
+- the agenda, ring (full and compact), summary, grid, person and history cards and the tile
   card feature: completing, Undo, snoozing, swiping and the details dialog
 - assignees and taking turns
 - notifications to a mock phone: Companion app buttons (Done, Snooze 1h,

@@ -162,7 +162,8 @@ export abstract class ChoreCardBase extends LitElement {
 
   // --- rendering helpers -----------------------------------------------
 
-  protected renderRing(chore: Chore, size: number, index = 0) {
+  /** A chore's ring with its menu; `badge: false` leaves off the "+3d" badge. */
+  protected renderRing(chore: Chore, size: number, index = 0, badge = true) {
     const status = liveStatus(chore, this.now);
     return html`<div class="ring-wrap">
       <chore-rings-ring
@@ -170,7 +171,7 @@ export abstract class ChoreCardBase extends LitElement {
         .status=${status}
         .emoji=${chore.emoji}
         .icon=${chore.icon ?? (chore.emoji ? null : "mdi:broom")}
-        .badge=${overdueBadge(chore, this.now)}
+        .badge=${badge ? overdueBadge(chore, this.now) : null}
         .size=${size}
         .index=${index}
         .animations=${this.animations}

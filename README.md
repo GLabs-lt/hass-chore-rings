@@ -29,7 +29,7 @@ The cards are loaded automatically; add them from the dashboard's card picker
 
 | Card | Shows |
 |---|---|
-| `custom:chore-rings-card` | One chore: big ring, next due, who did it last |
+| `custom:chore-rings-card` | One chore: big ring, next due, who did it last; or a compact one-line row |
 | `custom:chore-rings-grid-card` | Rings for a filter (area, label, status, chores), grouped by area |
 | `custom:chore-rings-agenda-card` | Overdue / Today / This week / Later list with small rings |
 | `custom:chore-rings-person-card` | One person's chores, on-time streak and completions this week |

@@ -18,6 +18,7 @@ import {
   responsible,
   snoozePresets,
   sortChores,
+  statusLine,
   usageText,
 } from "../src/logic";
 import { t } from "../src/localize";
@@ -421,4 +422,24 @@ test("the form sends usage settings only for interval chores", () => {
   const cleared = draftToData(ended, original);
   assert.equal(cleared.usage_entity, null);
   assert.equal(cleared.usage_limit, null);
+});
+
+test("the compact status line leads with the status once a chore is due", () => {
+  assert.equal(statusLine(chore(), T0, "en"), "next week");
+  assert.equal(statusLine(chore(), T0 + 9 * DAY, "en"), "tomorrow");
+  assert.equal(statusLine(chore(), T0 + 10.5 * DAY, "en"), "Due · 12 hours ago");
+  assert.equal(statusLine(chore(), T0 + 12 * DAY, "en"), "Overdue · 2 days ago");
+  assert.equal(statusLine(chore({ status: "paused" }), T0, "en"), "Paused");
+  assert.equal(statusLine(chore({ status: "done" }), T0, "en"), "Done");
+  assert.equal(statusLine(chore({ status: "snoozed", snoozed_until: iso(T0 + 2 * DAY) }), T0, "en"), "Snoozed");
+  assert.equal(statusLine(chore({ status: "scheduled" }), T0, "en"), "Scheduled");
+});
+
+test("the compact status line shows use for a chore without a date", () => {
+  assert.equal(statusLine(usageOnly(), T0, "en"), "12 / 30 cycles");
+  assert.equal(
+    statusLine(usageOnly({ usage: 1240, usage_limit: 2000, usage_unit: "h", usage_progress: 62 }), T0, "en"),
+    "1,240 / 2,000 h",
+  );
+  assert.equal(statusLine(usageOnly({ status: "due", usage: 31, usage_progress: 103 }), T0, "en"), "Due · 31 / 30 cycles");
 });
