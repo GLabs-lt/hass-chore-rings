@@ -6,8 +6,9 @@
  */
 
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 
+import { defineElement } from "./define";
 import { suggestEmoji } from "./emoji";
 import "./emoji-picker";
 import { draftFrom, draftToData, setRepeats, type Draft } from "./form-data";
@@ -16,7 +17,7 @@ import type { Chore, HomeAssistant, Rotation, Unit } from "./types";
 
 const UNITS: Unit[] = ["hour", "day", "week", "month", "year"];
 
-@customElement("chore-rings-form")
+@defineElement("chore-rings-form")
 export class ChoreRingsForm extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
   @property({ attribute: false }) chore?: Chore;

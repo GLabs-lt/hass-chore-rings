@@ -5,9 +5,10 @@
  */
 
 import { LitElement, css, html, nothing, svg } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { property, query, state } from "lit/decorators.js";
 
 import { callChore, complete, skip, snoozeUntil, undo } from "./actions";
+import { defineElement } from "./define";
 import "./form";
 import { intervalsInDays, liveProgress, liveStatus, overdueBadge, plannedDays, relativeTime, snoozePresets, fromLocalInput } from "./logic";
 import { t } from "./localize";
@@ -22,7 +23,7 @@ export function personName(hass: HomeAssistant | undefined, id: string | null): 
   return typeof name === "string" ? name : id;
 }
 
-@customElement("chore-rings-dialog")
+@defineElement("chore-rings-dialog")
 export class ChoreRingsDialog extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
   @property({ attribute: false }) chore?: Chore;
@@ -35,6 +36,8 @@ export class ChoreRingsDialog extends LitElement {
   @state() private _moreActions = false;
   @state() private _customSnooze = "";
   @query("dialog") private _dialog?: HTMLDialogElement;
+  /** Whether the current press started on the backdrop. */
+  private _pressOnBackdrop = false;
 
   private get _lang(): string {
     return this.hass?.locale?.language ?? this.hass?.language ?? "en";
@@ -99,11 +102,23 @@ export class ChoreRingsDialog extends LitElement {
   protected render() {
     return html`<dialog
       aria-labelledby="dialog-title"
-      @close=${() => this.dispatchEvent(new CustomEvent("dialog-closed", { bubbles: true, composed: true }))}
-      @click=${(ev: Event) => ev.target === this._dialog && this.close()}
+      @close=${() => this.dispatchEvent(new CustomEvent("chore-rings-dialog-closed", { bubbles: true, composed: true }))}
+      @pointerdown=${(ev: Event) => (this._pressOnBackdrop = ev.target === this._dialog)}
+      @click=${this._backdropClick}
     >
       <div class="content">${this._renderContent()}</div>
     </dialog>`;
+  }
+
+  /**
+   * Close on a click on the backdrop, but only when the press started there
+   * too. On a touch screen the click from the tap that opened the dialog
+   * arrives after it opened, on the backdrop, and must not close it again.
+   */
+  private _backdropClick(ev: Event): void {
+    const onBackdrop = ev.target === this._dialog && this._pressOnBackdrop;
+    this._pressOnBackdrop = false;
+    if (onBackdrop) this.close();
   }
 
   private _renderContent() {

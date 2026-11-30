@@ -1,14 +1,14 @@
 /** chore-rings-card: one chore with a big ring, emoji, next due and who did it last. */
 
 import { css, html, nothing } from "lit";
-import { customElement } from "lit/decorators.js";
 
 import { ChoreCardBase } from "../base";
+import { defineElement } from "../define";
 import { personName } from "../dialog";
 import { liveStatus, relativeTime } from "../logic";
 import type { CardConfig } from "../types";
 
-@customElement("chore-rings-card")
+@defineElement("chore-rings-card")
 export class ChoreRingsCard extends ChoreCardBase {
   static getConfigElement() {
     return document.createElement("chore-rings-card-editor");

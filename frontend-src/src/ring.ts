@@ -8,8 +8,9 @@
  */
 
 import { LitElement, css, html, nothing, svg, type PropertyValues } from "lit";
-import { customElement, property, query, state } from "lit/decorators.js";
+import { property, query, state } from "lit/decorators.js";
 
+import { defineElement } from "./define";
 import { MAX_PROGRESS } from "./logic";
 import type { AnimationMode, Status } from "./types";
 
@@ -39,7 +40,7 @@ export function resolveAnimations(mode: AnimationMode | undefined): AnimationMod
   return wanted;
 }
 
-@customElement("chore-rings-ring")
+@defineElement("chore-rings-ring")
 export class ChoreRingsRing extends LitElement {
   @property({ type: Number }) progress = 0;
   @property() status: Status = "on_track";

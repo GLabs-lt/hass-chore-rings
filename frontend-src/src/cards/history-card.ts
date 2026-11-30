@@ -4,14 +4,15 @@
  */
 
 import { css, html, nothing, type PropertyValues } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { state } from "lit/decorators.js";
 
+import { defineElement } from "../define";
 import { personName } from "../dialog";
 import { groupByDay, relativeTime } from "../logic";
 import { ChoreCardBase } from "../base";
 import type { CardConfig, Completion } from "../types";
 
-@customElement("chore-rings-history-card")
+@defineElement("chore-rings-history-card")
 export class ChoreRingsHistoryCard extends ChoreCardBase {
   @state() private _items?: Completion[];
   private _key = "";

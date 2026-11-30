@@ -4,9 +4,10 @@
  */
 
 import { css, html, nothing } from "lit";
-import { customElement, state } from "lit/decorators.js";
+import { state } from "lit/decorators.js";
 
 import { ChoreCardBase } from "../base";
+import { defineElement } from "../define";
 import { bucket, relativeTime, sortChores } from "../logic";
 import type { CardConfig, Chore, Status } from "../types";
 
@@ -14,7 +15,7 @@ type Bucket = "overdue" | "due_today" | "due_soon";
 const BUCKETS: Bucket[] = ["overdue", "due_today", "due_soon"];
 const CHIP_STATUS: Record<Bucket, Status> = { overdue: "overdue", due_today: "due", due_soon: "due_soon" };
 
-@customElement("chore-rings-summary-card")
+@defineElement("chore-rings-summary-card")
 export class ChoreRingsSummaryCard extends ChoreCardBase {
   @state() private _open?: Bucket;
 

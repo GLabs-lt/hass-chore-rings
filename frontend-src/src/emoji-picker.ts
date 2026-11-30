@@ -5,12 +5,13 @@
  */
 
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 
+import { defineElement } from "./define";
 import { ALL_EMOJI, EMOJI_GROUPS, singleEmoji } from "./emoji";
 import { t } from "./localize";
 
-@customElement("chore-rings-emoji-picker")
+@defineElement("chore-rings-emoji-picker")
 export class ChoreRingsEmojiPicker extends LitElement {
   @property() value = "";
   @property() language = "en";

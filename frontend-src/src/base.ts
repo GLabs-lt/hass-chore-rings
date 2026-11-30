@@ -199,7 +199,7 @@ export abstract class ChoreCardBase extends LitElement {
       .chore=${this.chore(this.dialogChore)}
       .now=${this.now}
       .animations=${this.animations}
-      @dialog-closed=${() => (this.dialogChore = undefined)}
+      @chore-rings-dialog-closed=${() => (this.dialogChore = undefined)}
     ></chore-rings-dialog>`;
   }
 

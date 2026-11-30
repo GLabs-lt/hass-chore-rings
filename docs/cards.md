@@ -14,8 +14,9 @@ visual editor.
 | `custom:chore-rings-history-card` | Timeline of recent completions: who did what, and when |
 
 **Tile card feature:** on a built-in tile card for a chore's status sensor,
-add the feature "Chore Rings: complete" for a mini ring and a Mark done
-button, with Undo right after.
+add the feature "Chore Rings: complete" (in YAML,
+`features: [{type: custom:chore-rings-complete}]`) for a mini ring and a Mark
+done button, with Undo right after.
 
 **Chores panel:** the "Chores" sidebar entry lists every chore with search and
 filters (area, person, status), adds and edits chores, and has a household

@@ -4,8 +4,9 @@
  */
 
 import { LitElement, html, type PropertyValues } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { property, state } from "lit/decorators.js";
 
+import { defineElement } from "./define";
 import { t } from "./localize";
 import { subscribeChores } from "./store";
 import type { CardConfig, Chore, HomeAssistant } from "./types";
@@ -148,7 +149,7 @@ abstract class ChoreRingsEditorBase extends LitElement {
   }
 }
 
-@customElement("chore-rings-card-editor")
+@defineElement("chore-rings-card-editor")
 export class ChoreRingsCardEditor extends ChoreRingsEditorBase {
   protected schema(): Schema {
     return [
@@ -168,7 +169,7 @@ export class ChoreRingsCardEditor extends ChoreRingsEditorBase {
   }
 }
 
-@customElement("chore-rings-grid-card-editor")
+@defineElement("chore-rings-grid-card-editor")
 export class ChoreRingsGridCardEditor extends ChoreRingsEditorBase {
   protected schema(): Schema {
     return [
@@ -191,7 +192,7 @@ export class ChoreRingsGridCardEditor extends ChoreRingsEditorBase {
   }
 }
 
-@customElement("chore-rings-agenda-card-editor")
+@defineElement("chore-rings-agenda-card-editor")
 export class ChoreRingsAgendaCardEditor extends ChoreRingsEditorBase {
   protected schema(): Schema {
     return [
@@ -212,7 +213,7 @@ export class ChoreRingsAgendaCardEditor extends ChoreRingsEditorBase {
   }
 }
 
-@customElement("chore-rings-person-card-editor")
+@defineElement("chore-rings-person-card-editor")
 export class ChoreRingsPersonCardEditor extends ChoreRingsEditorBase {
   protected schema(): Schema {
     return [
@@ -233,7 +234,7 @@ export class ChoreRingsPersonCardEditor extends ChoreRingsEditorBase {
   }
 }
 
-@customElement("chore-rings-summary-card-editor")
+@defineElement("chore-rings-summary-card-editor")
 export class ChoreRingsSummaryCardEditor extends ChoreRingsEditorBase {
   protected schema(): Schema {
     return [
@@ -245,7 +246,7 @@ export class ChoreRingsSummaryCardEditor extends ChoreRingsEditorBase {
   }
 }
 
-@customElement("chore-rings-history-card-editor")
+@defineElement("chore-rings-history-card-editor")
 export class ChoreRingsHistoryCardEditor extends ChoreRingsEditorBase {
   protected schema(): Schema {
     return [
