@@ -166,7 +166,7 @@ const en = {
   },
   card: {
     ring: "Chore Rings: ring",
-    ring_description: "One chore as a big ring. Hold to complete, tap for details.",
+    ring_description: "One chore as a big ring, or a compact row. Hold to complete, tap for details.",
     grid: "Chore Rings: grid",
     grid_description: "Rings for a filtered set of chores, grouped by area.",
     agenda: "Chore Rings: agenda",

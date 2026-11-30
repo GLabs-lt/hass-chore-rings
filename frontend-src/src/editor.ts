@@ -155,12 +155,13 @@ export class ChoreRingsCardEditor extends ChoreRingsEditorBase {
     return [
       { name: "chore_id", required: true, selector: { select: { mode: "dropdown", options: this.choreOptions() } } },
       { name: "title", selector: { text: {} } },
+      { name: "compact", selector: { boolean: {} } },
       ...this.appearance([
         {
           type: "grid",
           name: "",
           schema: [
-            { name: "ring_size", selector: { number: { min: 60, max: 300, mode: "box", unit_of_measurement: "px" } } },
+            { name: "ring_size", selector: { number: { min: 24, max: 300, mode: "box", unit_of_measurement: "px" } } },
             { name: "show_labels", selector: { boolean: {} } },
           ],
         },
