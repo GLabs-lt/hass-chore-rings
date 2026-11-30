@@ -3,31 +3,106 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
- * The centre of an element once it has stopped moving. Dashboards reflow
- * while their cards load, so a point measured too early can miss the
- * element by the time the pointer goes down.
+ * A point on an element that a press would really land on, once the element
+ * has stopped moving. Dashboards reflow while their cards load, and Home
+ * Assistant can move a card again after waiting on the server, so a box that
+ * looks still for a moment is not enough: the box must stay the same across
+ * several samples, and the topmost element at the point must be the element
+ * itself (or inside it).
+ *
+ * `dx` shifts the point right of the centre.
  */
-export async function stableCentre(locator: Locator): Promise<{ x: number; y: number }> {
+export async function stableCentre(locator: Locator, dx = 0): Promise<{ x: number; y: number }> {
   await locator.scrollIntoViewIfNeeded();
+  const page = locator.page();
+  const deadline = Date.now() + 10_000;
   let last = "";
-  for (let i = 0; i < 40; i++) {
+  let still = 0;
+  while (Date.now() < deadline) {
     const box = await locator.boundingBox();
     if (!box) throw new Error("Element is not visible");
     const key = JSON.stringify(box);
-    if (key === last) return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    still = key === last ? still + 1 : 0;
     last = key;
-    await locator.page().waitForTimeout(150);
+    const point = { x: box.x + box.width / 2 + dx, y: box.y + box.height / 2 };
+    if (still >= STILL_SAMPLES && (await hits(locator, point))) return point;
+    await page.waitForTimeout(100);
   }
-  throw new Error("Element kept moving");
+  throw new Error(`Element kept moving or stayed covered: ${last}`);
 }
 
-/** Hold a ring long enough to complete it (the default hold time is 500 ms). */
-export async function holdRing(page: Page, ring: Locator, ms = 900): Promise<void> {
-  const { x, y } = await stableCentre(ring);
-  await page.mouse.move(x, y);
+/** Samples (100 ms apart) the box must stay the same for, after the first. */
+const STILL_SAMPLES = 3;
+
+/** Whether the topmost element at `point` is the element or inside it, through shadow roots. */
+function hits(locator: Locator, point: { x: number; y: number }): Promise<boolean> {
+  return locator.evaluate((el, { x, y }) => {
+    let hit = document.elementFromPoint(x, y);
+    while (hit?.shadowRoot) {
+      const inner = hit.shadowRoot.elementFromPoint(x, y);
+      if (!inner || inner === hit) break;
+      hit = inner;
+    }
+    for (let node: Node | null = hit; node; node = node instanceof ShadowRoot ? node.host : node.parentNode) {
+      if (node === el) return true;
+    }
+    return false;
+  }, point);
+}
+
+/**
+ * Put the mouse button down at `point` and check that the press reached
+ * `target`, so a missed press fails here, by name, rather than as a menu or
+ * state change that never comes.
+ */
+export async function pressOn(page: Page, target: Locator, point: { x: number; y: number }): Promise<void> {
+  // Flags live on window: the element can re-render once it reacts.
+  await target.evaluate((el) => {
+    const flags = window as unknown as E2EFlags;
+    flags.e2ePressed = false;
+    el.addEventListener("pointerdown", () => (flags.e2ePressed = true), { once: true });
+  });
+  await page.mouse.move(point.x, point.y);
   await page.mouse.down();
-  await page.waitForTimeout(ms);
-  await page.mouse.up();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as E2EFlags).e2ePressed), {
+      message: "the press did not reach the element (it moved, or something covered it)",
+      timeout: 2_000,
+    })
+    .toBe(true);
+}
+
+interface E2EFlags {
+  e2ePressed?: boolean;
+  e2eCompleted?: boolean;
+}
+
+/**
+ * Hold a ring until it completes the chore, the way a person holds it until
+ * the inner ring fills, then let go. Waiting for the completion instead of a
+ * fixed time keeps a busy runner from releasing before the hold finishes.
+ */
+export async function holdRing(page: Page, ring: Locator): Promise<void> {
+  const point = await stableCentre(ring);
+  // The ring element dispatches ring-complete from its host, outside the
+  // shadow root the role="button" element lives in.
+  await ring.evaluate((el) => {
+    const host = (el.getRootNode() as ShadowRoot).host ?? el;
+    const flags = window as unknown as E2EFlags;
+    flags.e2eCompleted = false;
+    host.addEventListener("ring-complete", () => (flags.e2eCompleted = true), { once: true });
+  });
+  await pressOn(page, ring, point);
+  try {
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as E2EFlags).e2eCompleted), {
+        message: "holding the ring did not complete the chore",
+        timeout: 5_000,
+      })
+      .toBe(true);
+  } finally {
+    await page.mouse.up();
+  }
 }
 
 /** The ring of one chore, found by its accessible label "<name>: <status>". */

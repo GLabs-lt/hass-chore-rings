@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { chore } from "../support/chores";
 import { getState } from "../support/ha";
-import { holdRing, ring, stableCentre } from "../support/ui";
+import { holdRing, pressOn, ring, stableCentre } from "../support/ui";
 
 const DASHBOARD = "/chores-e2e/home";
 
@@ -75,11 +75,9 @@ test("swiping an agenda row left snoozes the chore", async ({ page }) => {
   await openDashboard(page);
   const agenda = page.locator("chore-rings-agenda-card");
   const row = agenda.locator(".row").filter({ hasText: "Refresh the pet water" });
-  const centre = await stableCentre(row);
-  const y = centre.y;
-  const x = centre.x + 40;
-  await page.mouse.move(x, y);
-  await page.mouse.down();
+  // Grab the row right of its centre, on the text rather than the ring.
+  const { x, y } = await stableCentre(row, 40);
+  await pressOn(page, row, { x, y });
   for (let dx = 10; dx <= 150; dx += 10) await page.mouse.move(x - dx, y);
   await page.mouse.up();
 
