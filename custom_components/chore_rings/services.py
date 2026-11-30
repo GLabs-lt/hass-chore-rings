@@ -34,6 +34,7 @@ from .models import (
     Source,
     Status,
     Unit,
+    UsageMode,
 )
 from .packs import PACKS, pack_chores
 
@@ -56,6 +57,7 @@ SERVICE_GET_CHORES = "get_chores"
 SERVICE_REASSIGN = "reassign"
 SERVICE_GET_HISTORY = "get_history"
 SERVICE_IMPORT = "import_chores"
+SERVICE_MARK_DUE = "mark_due"
 
 
 def _date_or_datetime(value: Any) -> date | datetime:
@@ -204,6 +206,11 @@ CHORE_FIELDS: dict[Any, Any] = {
     vol.Optional("season_start"): vol.Any(None, _month),
     vol.Optional("season_end"): vol.Any(None, _month),
     vol.Optional("notifications"): NOTIFICATIONS_SCHEMA,
+    vol.Optional("usage_entity"): vol.Any(None, cv.entity_domain("sensor")),
+    vol.Optional("usage_limit"): vol.Any(
+        None, vol.All(vol.Coerce(float), vol.Range(min=0, min_included=False))
+    ),
+    vol.Optional("usage_mode"): vol.Coerce(UsageMode),
 }
 
 COMPLETE_SCHEMA = vol.Schema(
@@ -355,6 +362,10 @@ def async_setup_services(hass: HomeAssistant) -> None:
         )
         return {"completion": completion.public_dict()}
 
+    async def mark_due(call: ServiceCall) -> None:
+        manager = _manager(hass)
+        await manager.async_mark_due(_chore_id(hass, manager, call.data), call.context)
+
     async def skip(call: ServiceCall) -> None:
         manager = _manager(hass)
         await manager.async_skip(_chore_id(hass, manager, call.data), call.context)
@@ -485,6 +496,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
     services: list[tuple[str, Any, vol.Schema, SupportsResponse]] = [
         (SERVICE_COMPLETE, complete, COMPLETE_SCHEMA, optional),
         (SERVICE_SKIP, skip, TARGET_SCHEMA, SupportsResponse.NONE),
+        (SERVICE_MARK_DUE, mark_due, TARGET_SCHEMA, SupportsResponse.NONE),
         (SERVICE_SNOOZE, snooze, SNOOZE_SCHEMA, optional),
         (SERVICE_UNDO, undo, TARGET_SCHEMA, SupportsResponse.NONE),
         (SERVICE_RESET, reset, TARGET_SCHEMA, SupportsResponse.NONE),

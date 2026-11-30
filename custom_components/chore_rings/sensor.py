@@ -125,6 +125,10 @@ class ChoreStatusSensor(ChoreSensor):
             "snoozed_until": info["snoozed_until"],
             "assignee": info["assignee"],
             "assignees": info["assignees"],
+        } | {
+            key: info[key]
+            for key in ("usage", "usage_limit", "usage_progress", "marked_due_at")
+            if info[key] is not None
         }
 
 
@@ -188,7 +192,7 @@ class HouseholdSensor(ChoreRingsEntity, SensorEntity):
                 {
                     "chore_id": chore_id,
                     "name": self.manager.chore(chore_id).name,
-                    "next_due": self.manager.evaluation(chore_id).due.isoformat(),
+                    "next_due": self.manager.describe(chore_id)["next_due"],
                 }
                 for chore_id in ids
             ]

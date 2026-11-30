@@ -8,7 +8,7 @@ import { state } from "lit/decorators.js";
 
 import { ChoreCardBase } from "../base";
 import { defineElement } from "../define";
-import { bucket, relativeTime, sortChores } from "../logic";
+import { bucket, sortChores, dueText } from "../logic";
 import type { CardConfig, Chore, Status } from "../types";
 
 type Bucket = "overdue" | "due_today" | "due_soon";
@@ -81,7 +81,7 @@ export class ChoreRingsSummaryCard extends ChoreCardBase {
                 ${this.renderRing(chore, 36, index)}
                 <div class="text">
                   <div class="name-line">${chore.name}</div>
-                  <div class="sub">${relativeTime(chore.next_due, this.now, this.uiLang)}</div>
+                  <div class="sub">${dueText(chore, this.now, this.uiLang)}</div>
                 </div>
               </div>`,
             )}

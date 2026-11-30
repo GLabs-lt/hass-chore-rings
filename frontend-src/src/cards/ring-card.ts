@@ -5,7 +5,7 @@ import { css, html, nothing } from "lit";
 import { ChoreCardBase } from "../base";
 import { defineElement } from "../define";
 import { personName } from "../dialog";
-import { liveStatus, relativeTime } from "../logic";
+import { liveStatus, relativeTime, dueText } from "../logic";
 import type { CardConfig } from "../types";
 
 @defineElement("chore-rings-card")
@@ -41,7 +41,7 @@ export class ChoreRingsCard extends ChoreCardBase {
         ${this.config.show_labels === false ? nothing : html`<div class="title">${chore.name}</div>`}
         <div class="status ${status}">${this.l(`status.${status}`)}</div>
         ${status !== "done"
-          ? html`<div class="sub">${this.l("info.next_due")}: ${relativeTime(chore.next_due, this.now, this.uiLang)}</div>`
+          ? html`<div class="sub">${this.l(chore.next_due ? "info.next_due" : "info.usage")}: ${dueText(chore, this.now, this.uiLang)}</div>`
           : nothing}
         <div class="sub">
           ${this.l("info.last_done")}:

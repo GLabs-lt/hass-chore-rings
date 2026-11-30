@@ -4,7 +4,7 @@ import { css, html, nothing } from "lit";
 
 import { ChoreCardBase } from "../base";
 import { defineElement } from "../define";
-import { filterChores, groupByArea, relativeTime, liveStatus } from "../logic";
+import { filterChores, groupByArea, liveStatus, dueText } from "../logic";
 import type { CardConfig, Chore } from "../types";
 
 @defineElement("chore-rings-grid-card")
@@ -83,7 +83,7 @@ export class ChoreRingsGridCard extends ChoreCardBase {
               : html`<div class="sub">
                   ${status === "scheduled" || status === "paused" || status === "out_of_season"
                     ? this.l(`status.${status}`)
-                    : relativeTime(chore.next_due, this.now, this.uiLang)}
+                    : dueText(chore, this.now, this.uiLang)}
                 </div>`}`}
     </div>`;
   }

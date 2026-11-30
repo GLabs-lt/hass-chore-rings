@@ -240,6 +240,12 @@
     },
     "season_incomplete": {
       "message": "Give both the first and last month of the season."
+    },
+    "usage_incomplete": {
+      "message": "Give both a usage sensor and a usage limit above zero."
+    },
+    "usage_interval_only": {
+      "message": "Only interval chores can have a usage limit."
     }
   },
   "selector": {
@@ -311,6 +317,12 @@
         "out_of_season": "Out of season",
         "done": "Done"
       }
+    },
+    "usage_mode": {
+      "options": {
+        "whichever_first": "Whichever comes first",
+        "usage_only": "Usage only"
+      }
     }
   },
   "device_automation": {
@@ -361,6 +373,20 @@
     "skip": {
       "name": "Skip chore",
       "description": "Moves a repeating chore to its next occurrence without logging a completion.",
+      "fields": {
+        "chore_id": {
+          "name": "Chore ID",
+          "description": "ID of the chore. Use this or an entity of the chore."
+        },
+        "entity_id": {
+          "name": "Chore entity",
+          "description": "Any entity of the chore, such as its status sensor."
+        }
+      }
+    },
+    "mark_due": {
+      "name": "Mark chore due",
+      "description": "Makes a chore due now, for example when an automation sees that a filter needs changing. It stays due until it is completed, skipped or reset.",
       "fields": {
         "chore_id": {
           "name": "Chore ID",
@@ -525,6 +551,18 @@
         "notifications": {
           "name": "Notifications",
           "description": "Notification settings: enabled, targets, window_open, due_soon, due, overdue, overdue_repeat, overdue_max, escalate_after, escalation_targets, completed_by_other and templates (per trigger). Targets can include \"assignee\", which follows the rotation; without targets, a chore with assignees notifies its assignee. On update, only the given keys change."
+        },
+        "usage_entity": {
+          "name": "Usage sensor",
+          "description": "A sensor that only goes up, such as running hours, cycles or kWh. The chore is also due once it has gone up by the usage limit since the last completion."
+        },
+        "usage_limit": {
+          "name": "Usage limit",
+          "description": "How much use makes the chore due, in the sensor's unit. Set together with the usage sensor."
+        },
+        "usage_mode": {
+          "name": "Usage mode",
+          "description": "Due at the time or the usage limit, whichever comes first, or by use only."
         }
       }
     },
@@ -639,6 +677,18 @@
         "notifications": {
           "name": "Notifications",
           "description": "Notification settings: enabled, targets, window_open, due_soon, due, overdue, overdue_repeat, overdue_max, escalate_after, escalation_targets, completed_by_other and templates (per trigger). Targets can include \"assignee\", which follows the rotation; without targets, a chore with assignees notifies its assignee. On update, only the given keys change."
+        },
+        "usage_entity": {
+          "name": "Usage sensor",
+          "description": "A sensor that only goes up, such as running hours, cycles or kWh. The chore is also due once it has gone up by the usage limit since the last completion."
+        },
+        "usage_limit": {
+          "name": "Usage limit",
+          "description": "How much use makes the chore due, in the sensor's unit. Set together with the usage sensor."
+        },
+        "usage_mode": {
+          "name": "Usage mode",
+          "description": "Due at the time or the usage limit, whichever comes first, or by use only."
         }
       }
     },

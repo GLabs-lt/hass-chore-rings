@@ -51,6 +51,10 @@ export class ChoreRingsForm extends LitElement {
     ev.preventDefault();
     if (!this._draft.name.trim()) return;
     if (this._draft.type === "end_date" && !this._draft.end) return;
+    if (this._usageOn && !(Number(this._draft.usage_limit) > 0)) {
+      this._more = true;
+      return;
+    }
     this.dispatchEvent(
       new CustomEvent("form-submit", {
         detail: draftToData(this._draft, this.chore),
@@ -118,9 +122,23 @@ export class ChoreRingsForm extends LitElement {
     </form>`;
   }
 
-  /** "Every 1 week", "Due in 3 days" or "Due by <date>". */
+  /** A usage sensor is picked for an interval chore. */
+  private get _usageOn(): boolean {
+    return this._draft.type === "interval" && this._draft.usage_entity !== "";
+  }
+
+  /** The unit of a sensor, from its state attributes. */
+  private _unit(entityId: string): string {
+    return String(this.hass?.states[entityId]?.attributes.unit_of_measurement ?? "");
+  }
+
+  /** "Every 1 week", "Due in 3 days", "Due by <date>" or "Due after 2000 h of use". */
   private _renderWhen(l: (key: string) => string) {
     const d = this._draft;
+    if (this._usageOn && d.usage_only) {
+      const limit = `${d.usage_limit || "?"} ${this._unit(d.usage_entity)}`.trim();
+      return html`<div class="lead">${l("hint.usage_only_when").replace("{limit}", limit)}</div>`;
+    }
     if (d.type === "end_date") {
       return html`<label>
         ${l("field.due_by")}
@@ -178,6 +196,7 @@ export class ChoreRingsForm extends LitElement {
             </span>
           </label>`
         : nothing}
+      ${d.type === "interval" ? this._renderUsage(l) : nothing}
       <div class="row">
         <label class="grow">
           ${l("field.grace_period")}
@@ -222,6 +241,65 @@ export class ChoreRingsForm extends LitElement {
         ></textarea>
       </label>
     `;
+  }
+
+  /** "Also due after use": a sensor, a limit and "Only by use" (D-015). */
+  private _renderUsage(l: (key: string) => string) {
+    const d = this._draft;
+    const states = this.hass?.states ?? {};
+    const sensors = Object.entries(states)
+      .filter(
+        ([id, s]) =>
+          id.startsWith("sensor.") &&
+          (id === d.usage_entity ||
+            ["total", "total_increasing"].includes(String(s.attributes.state_class)) ||
+            (s.state !== "" && !Number.isNaN(Number(s.state)) && s.attributes.unit_of_measurement !== "%")),
+      )
+      .map(([id, s]) => {
+        const unit = this._unit(id);
+        return { id, name: `${String(s.attributes.friendly_name ?? id)}${unit ? ` (${unit})` : ""}` };
+      })
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (d.usage_entity && !(d.usage_entity in states)) sensors.unshift({ id: d.usage_entity, name: d.usage_entity });
+    return html`<label>
+        ${l("field.usage_entity")}
+        <select
+          name="usage_entity"
+          @change=${(e: Event) => this._set("usage_entity", (e.target as HTMLSelectElement).value)}
+        >
+          <option value="" ?selected=${!d.usage_entity}>${l("field.usage_none")}</option>
+          ${sensors.map((s) => html`<option value=${s.id} ?selected=${d.usage_entity === s.id}>${s.name}</option>`)}
+        </select>
+        <span class="hint">${l("hint.usage_entity")}</span>
+      </label>
+      ${d.usage_entity
+        ? html`<div class="row when">
+              <span class="lead">${l("field.usage_after")}</span>
+              <input
+                type="number"
+                name="usage_limit"
+                min="0"
+                step="any"
+                required
+                aria-label=${l("field.usage_limit")}
+                .value=${d.usage_limit}
+                @input=${(e: Event) => this._set("usage_limit", (e.target as HTMLInputElement).value)}
+              />
+              <span class="lead">${this._unit(d.usage_entity)}</span>
+            </div>
+            <label class="check">
+              <input
+                type="checkbox"
+                name="usage_only"
+                .checked=${d.usage_only}
+                @change=${(e: Event) => this._set("usage_only", (e.target as HTMLInputElement).checked)}
+              />
+              <span>
+                ${l("field.usage_only")}
+                <span class="hint">${l("hint.usage_only")}</span>
+              </span>
+            </label>`
+        : nothing}`;
   }
 
   private _renderAssignees(l: (key: string) => string) {

@@ -32,8 +32,9 @@ export interface Chore {
   notes: string | null;
   status: Status;
   progress: number;
-  next_due: string;
-  days_until_due: number;
+  /** Null for a usage-only chore below its usage limit. */
+  next_due: string | null;
+  days_until_due: number | null;
   cycle_start: string;
   last_completed: string | null;
   last_completed_by: string | null;
@@ -49,14 +50,29 @@ export interface Chore {
   active: boolean;
   paused: boolean;
   due_soon_from: string | null;
-  overdue_from: string;
+  overdue_from: string | null;
   due_soon_at: number | null;
   due_soon_before: number | null;
   snooze_duration: number;
   season: [number, number] | null;
   undo_until: string | null;
   entity_id: string | null;
+  /** Due by time alone (after any snooze); null for usage-only chores. */
+  time_due: string | null;
+  usage_entity: string | null;
+  usage_limit: number | null;
+  usage_mode: UsageMode | null;
+  /** Use counted since the last completion, in the sensor's unit. */
+  usage: number | null;
+  usage_progress: number | null;
+  usage_unit: string | null;
+  usage_available: boolean | null;
+  /** Made due ahead of time, by the usage limit or chore_rings.mark_due. */
+  marked_due_at: string | null;
+  marked_due_reason: "usage" | "action" | null;
 }
+
+export type UsageMode = "whichever_first" | "usage_only";
 
 /** One assignee as sent by `chore_rings/subscribe`. */
 export interface Person {

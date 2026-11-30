@@ -7,7 +7,8 @@ out again. The ring shows how much of the current interval has passed.
 ## Chore types
 
 Every chore is one of two types. In the chore form, **Repeats** on makes an
-Interval chore and off makes an End date chore.
+Interval chore and off makes an End date chore. An Interval chore can also be
+[due by use](#due-by-use).
 
 ### Interval
 
@@ -29,6 +30,97 @@ How the next due date is worked out:
   have already passed. Bins stay on Mondays even when taken out on Wednesday.
 - **Doesn't repeat:** due = start + N. Once completed, the chore is archived
   and stays in history.
+
+### Due by use
+
+Filters, brushes and machines wear out with use, not with time. An Interval
+chore can also be due after a set amount of use, read from a sensor that only
+goes up: running hours, wash cycles, kWh, litres (D-015).
+
+| Setting | Values | Notes |
+|---|---|---|
+| `usage_entity` | a `sensor.*` | A counter that only goes up, such as fan running hours |
+| `usage_limit` | number, in the sensor's unit | e.g. `2000` (hours) |
+| `usage_mode` | `whichever_first` (default) / `usage_only` | Whichever comes first, time or use; or use alone |
+
+In the chore form: **More options → Also due after use**, pick the sensor
+and enter the limit. Tick **Only by use** to ignore the time.
+
+- **The ring** shows whichever is further along. 1500 of 2000 hours two
+  weeks into a 6 month interval is a 75% ring.
+- **Due soon** comes at the same share of the limit as of the time
+  (`due_soon_at`, 80% by default). The lead time (`due_soon_before`) only
+  applies to the time limit.
+- **Due:** the moment the use reaches the limit, the chore is due. The grace
+  period, overdue, snooze and notifications then work as for any chore, and
+  the calendar and to-do list show it due at that moment.
+- **Completing** starts a new count from the sensor's current value. Each
+  completion records the use it ended (`usage` in `get_history`).
+- **Usage only:** the chore has no date until the limit is reached. Cards
+  show the use so far ("1,240 / 2,000 h") where they would show the date, the
+  next due sensor is unknown, and there is no calendar event (D-017).
+
+How use is counted (D-016):
+
+| Situation | What happens |
+|---|---|
+| Sensor unavailable, unknown or not a number | Ignored; the count is kept, and use while it was away counts once it is back |
+| Counter resets (drops by more than 10%) | Treated as starting again from zero, so nothing is lost |
+| Small drop (10% or less) | Treated as noise and ignored |
+| Home Assistant was stopped | Use in the meantime counts at the next start |
+| Paused, household paused, out of season | Use keeps counting, but the chore stays quiet; if the limit was passed, it is due when it resumes and the grace period starts then |
+| Snooze | Pushes the due time, as for any chore |
+| Undo | Restores the count from before the completion; use since then still counts |
+| Skip or Reset | Starts a new count |
+| Backdated completion | Counts from when it was logged; past readings are not looked up |
+| Changing the sensor | Starts a new count |
+| Changing the limit | Re-checks the count: a higher limit can make a due chore on track again |
+
+#### Example: recuperator filter
+
+Replace the filter after 2000 fan running hours or 6 months, whichever comes
+first. Replace `sensor.recuperator_fan_running_hours` with your own counter.
+
+```yaml
+action: chore_rings.create_chore
+data:
+  name: Replace the recuperator filter
+  emoji: "🌀"
+  due_after: 6
+  due_unit: month
+  usage_entity: sensor.recuperator_fan_running_hours
+  usage_limit: 2000
+  grace_period: { days: 7 }
+  notifications:
+    enabled: true
+    due_soon: true
+```
+
+This replaces a hand-made package of a counter, a date helper and an
+automation: complete the chore when you change the filter and both the 6
+months and the 2000 hours start again. If you had such a package, remove its
+automation so you don't get two reminders.
+
+No running hours sensor? An **Integral** helper over the fan's power gives
+kWh, which works just as well as a measure of use.
+
+#### Your own rule: `mark_due`
+
+For anything a usage limit can't express, an automation can call
+[`chore_rings.mark_due`](actions.md) to make a chore due now (D-018): the
+washer finished, the robot's bin is full, the filter pressure sensor is high.
+It stays due until it is completed, skipped or reset.
+
+```yaml
+triggers:
+  - trigger: numeric_state
+    entity_id: sensor.recuperator_filter_pressure_drop
+    above: 150
+actions:
+  - action: chore_rings.mark_due
+    data:
+      entity_id: sensor.replace_the_recuperator_filter_status
+```
 
 ### End date
 
@@ -75,7 +167,8 @@ due time (09:00 unless changed in [Configuration](configuration.md)).
 
 For an Interval chore, `t_last` is the last completion (or the start before
 the first one) and `t_due` the next due date. For an End date chore they are
-Starts and Ends. Progress keeps rising past 100%, up to 200%, so a ring can
+Starts and Ends. A chore that is also [due by use](#due-by-use) shows the
+larger of this and the share of its usage limit used. Progress keeps rising past 100%, up to 200%, so a ring can
 show how overdue a chore is.
 
 | Status | When | Ring |
@@ -104,10 +197,13 @@ and count towards `sensor.chore_rings_overdue`.
   a time.
 - **Reset:** sets last completed to now without logging a completion (for
   imports or mistakes; repeating chores only).
+- **Mark due:** makes the chore due now, from an automation
+  (`chore_rings.mark_due`).
 - **Pause / resume:** per chore, optionally until a date. **Pause all**
   freezes the whole household, for holidays.
 
-Each one is available from the cards and as an [action](actions.md).
+Each one is available from the cards and as an [action](actions.md), except
+Mark due, which is an action only.
 
 ## Household
 

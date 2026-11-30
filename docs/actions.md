@@ -16,7 +16,8 @@ the chore's entities).
 | `chore_rings.skip` | | Jumps to the next occurrence |
 | `chore_rings.snooze` | `duration` or `until` | Pushes the due date for this cycle |
 | `chore_rings.reset` | | Sets last completed to now without logging |
-| `chore_rings.create_chore` | `name`, `type`, `start`, `due_after`, `due_unit`, `repeats`, `repeat_from`, `end`, area, assignees, `notifications`… | Adds a chore |
+| `chore_rings.mark_due` | | Makes the chore due now, until it is completed, skipped or reset |
+| `chore_rings.create_chore` | `name`, `type`, `start`, `due_after`, `due_unit`, `repeats`, `repeat_from`, `end`, `usage_entity`, `usage_limit`, `usage_mode`, area, assignees, `notifications`… | Adds a chore |
 | `chore_rings.update_chore` | any chore field | Edits a chore |
 | `chore_rings.delete_chore` | `keep_history` | Removes a chore |
 | `chore_rings.pause` / `resume` | `until` | Pauses one chore |

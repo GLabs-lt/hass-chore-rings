@@ -5,15 +5,14 @@ up gets a [decision](decisions/README.md) first.
 
 **Sensor-aware chores**
 
-- Complete or bring forward chores from devices: the washer finishes, so
-  "Hang laundry" is due now; the robot vacuum reports a full bin.
-- Usage-based intervals: "Descale the coffee machine every 200 brews",
-  "Replace the HVAC filter every 300 runtime hours".
+- Complete chores from devices without writing an automation: the
+  dishwasher's door opens after a cycle, so "Empty the dishwasher" is done.
+  (Bringing a chore forward already works with `chore_rings.mark_due`.)
 - Condition-based due: soil moisture below 20% makes "Water the monstera" due.
 - Weather-aware: postpone mowing when rain is forecast; bring gutter cleaning
   forward before a storm.
 - Calendar rules ("first Saturday of the month") as another way to repeat
-  (deferred by D-007).
+  (deferred by D-007 and D-015).
 
 **People and fairness**
 

@@ -7,7 +7,7 @@ import { css, html, nothing } from "lit";
 
 import { ChoreCardBase } from "../base";
 import { defineElement } from "../define";
-import { filterChores, liveStatus, relativeTime } from "../logic";
+import { filterChores, liveStatus, dueText } from "../logic";
 import type { CardConfig, Chore, Person } from "../types";
 
 @defineElement("chore-rings-person-card")
@@ -78,7 +78,7 @@ export class ChoreRingsPersonCard extends ChoreCardBase {
         <div class="sub">
           ${status === "paused" || status === "snoozed" || status === "out_of_season" || status === "scheduled"
             ? this.l(`status.${status}`)
-            : relativeTime(chore.next_due, this.now, this.uiLang)}
+            : dueText(chore, this.now, this.uiLang)}
           ${chore.assignee === null && chore.assignees.length > 1 ? html` · ${this.l("person.shared")}` : nothing}
         </div>
       </div>

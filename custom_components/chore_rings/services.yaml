@@ -39,6 +39,11 @@ skip:
     chore_id: *chore_id
     entity_id: *entity_id
 
+mark_due:
+  fields:
+    chore_id: *chore_id
+    entity_id: *entity_id
+
 snooze:
   fields:
     chore_id: *chore_id
@@ -199,6 +204,26 @@ create_chore:
       example: '{"enabled": true, "targets": ["person.anna"], "due_soon": true}'
       selector:
         object:
+    usage_entity: &usage_entity
+      example: sensor.recuperator_fan_running_hours
+      selector:
+        entity:
+          domain: sensor
+    usage_limit: &usage_limit
+      example: 2000
+      selector:
+        number:
+          min: 0
+          step: any
+          mode: box
+    usage_mode: &usage_mode
+      default: whichever_first
+      selector:
+        select:
+          translation_key: usage_mode
+          options:
+            - whichever_first
+            - usage_only
 
 update_chore:
   fields:
@@ -231,6 +256,9 @@ update_chore:
     season_start: *season_start
     season_end: *season_end
     notifications: *notifications
+    usage_entity: *usage_entity
+    usage_limit: *usage_limit
+    usage_mode: *usage_mode
 
 delete_chore:
   fields:

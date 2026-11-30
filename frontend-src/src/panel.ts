@@ -11,7 +11,7 @@ import { ChoreCardBase } from "./base";
 import "./cards/history-card";
 import { defineElement } from "./define";
 import { personName } from "./dialog";
-import { filterChores, liveStatus, relativeTime, responsible } from "./logic";
+import { filterChores, liveStatus, responsible, dueText } from "./logic";
 import type { CardConfig, Chore, Status } from "./types";
 
 type Tab = "chores" | "history";
@@ -134,7 +134,7 @@ export class ChoreRingsPanel extends ChoreCardBase {
     const when =
       status === "done" || status === "paused" || status === "out_of_season" || status === "snoozed"
         ? this.l(`status.${status}`)
-        : relativeTime(chore.next_due, this.now, this.uiLang);
+        : dueText(chore, this.now, this.uiLang);
     return html`<div class="row" @click=${(ev: Event) => this._details(ev, chore)}>
       ${this.renderRing(chore, 40, index)}
       <div class="text">

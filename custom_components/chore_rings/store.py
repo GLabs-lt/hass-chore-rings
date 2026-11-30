@@ -129,6 +129,8 @@ class ChoreRingsStore(Store[dict[str, Any]]):
         1.2 adds assignees, rotation and the statistics totals. All are
         optional with defaults, and chores without totals have their stored
         completions written to long-term statistics on the next start.
+        1.3 adds the usage settings and counts (D-015, D-016) and
+        `marked_due_at`; all optional, so nothing to convert.
         """
         if old_major_version == 1 and old_minor_version < 2:
             old_data.setdefault("statistics", {})

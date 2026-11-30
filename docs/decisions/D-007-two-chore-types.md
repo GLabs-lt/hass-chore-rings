@@ -1,11 +1,11 @@
 ---
 id: D-007
 title: Two chore types
-status: accepted
+status: superseded
 date: 2026-11-29
 tags: [scheduling, chore-types]
 supersedes: []
-superseded_by: null
+superseded_by: D-015
 ---
 
 # D-007: Two chore types

@@ -14,19 +14,26 @@ import logging
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import EVENT_CORE_CONFIG_UPDATE
+from homeassistant.const import (
+    EVENT_CORE_CONFIG_UPDATE,
+    STATE_UNAVAILABLE,
+    STATE_UNKNOWN,
+)
 from homeassistant.core import (
     CALLBACK_TYPE,
     Context,
     Event,
     HomeAssistant,
+    State,
     callback,
 )
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import (
+    EventStateChangedData,
     async_track_point_in_time,
+    async_track_state_change_event,
     async_track_time_change,
 )
 from homeassistant.util import dt as dt_util
@@ -72,6 +79,7 @@ from .models import (
     ChoreState,
     ChoreType,
     Completion,
+    DueReason,
     Priority,
     RepeatFrom,
     Rotation,
@@ -92,6 +100,7 @@ from .scheduler import (
     restart_cycle,
     state_after_completion,
     state_after_resume,
+    usage_progress,
 )
 from .statistics import ChoreStatistics
 from .store import ChoreRingsStore, StoreData
@@ -114,8 +123,22 @@ PRIORITY_ORDER = {Priority.HIGH: 0, Priority.NORMAL: 1, Priority.LOW: 2}
 
 # Schedule fields: changing any of them recalculates the chore's state.
 SCHEDULE_FIELDS = frozenset(
-    {"type", "start", "due_every", "due_unit", "repeats", "repeat_from", "end"}
+    {
+        "type",
+        "start",
+        "due_every",
+        "due_unit",
+        "repeats",
+        "repeat_from",
+        "end",
+        "usage_mode",
+    }
 )
+# A drop of more than this share of the last reading is a counter reset
+# (as Home Assistant treats total_increasing sensors); smaller ones are noise.
+USAGE_RESET_DROP = 0.1
+# Sorts chores without a due date after every dated one.
+NEVER = datetime.max.replace(tzinfo=dt_util.UTC)
 
 
 @dataclass(slots=True)
@@ -198,6 +221,7 @@ class ChoreManager:
         self._household_timer: CALLBACK_TYPE | None = None
         self._listeners: dict[str | None, list[Callable[[], None]]] = {}
         self._unsubs: list[CALLBACK_TYPE] = []
+        self._usage_unsub: CALLBACK_TYPE | None = None
         self.notifier: Notifier | None = None
         self.statistics = ChoreStatistics(hass, self)
 
@@ -210,6 +234,12 @@ class ChoreManager:
         for chore_id, chore in self._data.chores.items():
             if chore_id not in self._data.states:
                 self._data.states[chore_id] = initial_state(chore, self.tz)
+        # Use while Home Assistant was stopped counts too (D-016).
+        now = dt_util.utcnow()
+        for chore in self._data.chores.values():
+            if chore.tracks_usage:
+                self._apply_usage(chore, self._reading(chore), now)
+        self._track_usage()
         self._unsubs.append(
             async_track_time_change(
                 self.hass, self._handle_midnight, hour=0, minute=0, second=0
@@ -233,6 +263,9 @@ class ChoreManager:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
+        if self._usage_unsub is not None:
+            self._usage_unsub()
+            self._usage_unsub = None
         for unsub in self._timers.values():
             unsub()
         self._timers.clear()
@@ -324,7 +357,8 @@ class ChoreManager:
             c
             for c in assigned
             if self._evals[c].status in LIVE_STATUSES
-            and self._evals[c].due.astimezone(self.tz).date() <= today
+            and (due_at := self._evals[c].due) is not None
+            and due_at.astimezone(self.tz).date() <= today
         ]
         done = sorted(
             (
@@ -360,7 +394,7 @@ class ChoreManager:
             return (
                 STATUS_ORDER[ev.status],
                 PRIORITY_ORDER[chore.priority],
-                ev.due,
+                ev.due or NEVER,
                 chore.name.casefold(),
             )
 
@@ -382,12 +416,17 @@ class ChoreManager:
                 buckets["overdue"].append(chore_id)
             if ev.status is Status.DUE_SOON:
                 buckets["due_soon"].append(chore_id)
-            if ev.status in (
-                Status.DUE,
-                Status.DUE_SOON,
-                Status.ON_TRACK,
-                Status.SNOOZED,
-            ) and (ev.due.astimezone(self.tz).date() == today):
+            if (
+                ev.status
+                in (
+                    Status.DUE,
+                    Status.DUE_SOON,
+                    Status.ON_TRACK,
+                    Status.SNOOZED,
+                )
+                and ev.due is not None
+                and ev.due.astimezone(self.tz).date() == today
+            ):
                 buckets["due_today"].append(chore_id)
             if ev.status in (
                 Status.ON_TRACK,
@@ -429,7 +468,7 @@ class ChoreManager:
             "notes": chore.notes,
             "status": ev.status.value,
             "progress": ev.progress,
-            "next_due": ev.due.isoformat(),
+            "next_due": ev.due.isoformat() if ev.due else None,
             "days_until_due": ev.days_until_due,
             "cycle_start": state.cycle_start.isoformat(),
             "last_completed": (
@@ -441,6 +480,17 @@ class ChoreManager:
             ),
             "streak": state.streak,
             "grace_period": chore.grace_period.total_seconds(),
+            "usage_entity": chore.usage_entity,
+            "usage_limit": chore.usage_limit,
+            "usage_mode": chore.usage_mode.value if chore.tracks_usage else None,
+            "usage": round(state.usage, 3) if chore.tracks_usage else None,
+            "usage_progress": ev.usage_progress,
+            "marked_due_at": (
+                state.marked_due_at.isoformat() if state.marked_due_at else None
+            ),
+            "marked_due_reason": (
+                state.marked_due_reason.value if state.marked_due_reason else None
+            ),
         }
 
     def describe_for_card(self, chore_id: str) -> dict[str, Any]:
@@ -455,7 +505,10 @@ class ChoreManager:
         ev = self._evals[chore_id]
         info = self.describe(chore_id)
         thresholds = effective_thresholds(chore, self.settings.thresholds)
-        soon = due_soon_time(state.cycle_start, ev.due, thresholds)
+        soon = due_soon_time(state.cycle_start, ev.due, thresholds) if ev.due else None
+        if ev.status is Status.DUE_SOON and (soon is None or soon > dt_util.utcnow()):
+            # Amber by use rather than by time: it already is due soon.
+            soon = state.cycle_start
         latest = (self._data.completions.get(chore_id) or [None])[-1]
         undo_until = None
         if latest is not None and latest.previous_state is not None:
@@ -476,7 +529,14 @@ class ChoreManager:
             "active": chore.active,
             "paused": state.paused,
             "due_soon_from": soon.isoformat() if soon else None,
-            "overdue_from": (ev.due + chore.grace_period).isoformat(),
+            "overdue_from": (
+                (ev.due + chore.grace_period).isoformat() if ev.due else None
+            ),
+            "time_due": ev.time_due.isoformat() if ev.time_due else None,
+            "usage_unit": self._usage_unit(chore),
+            "usage_available": (
+                self._reading(chore) is not None if chore.tracks_usage else None
+            ),
             "due_soon_at": chore.due_soon_at,
             "due_soon_before": (
                 chore.due_soon_before.total_seconds() if chore.due_soon_before else None
@@ -540,6 +600,8 @@ class ChoreManager:
         state = initial_state(chore, self.tz)
         state.assignee = _first_assignee(chore)
         self._data.states[chore.id] = state
+        if chore.tracks_usage:
+            self._apply_usage(chore, self._reading(chore), now)
         await self._save()
         self._refresh([chore.id], announce=False)
         self._chores_changed()
@@ -576,6 +638,18 @@ class ChoreManager:
         self._data.chores[chore_id] = chore
         if SCHEDULE_FIELDS & changes.keys():
             self._data.states[chore_id] = self._rebuild_state(chore)
+        if (old.tracks_usage, old.usage_entity) != (
+            chore.tracks_usage,
+            chore.usage_entity,
+        ):
+            # A different sensor (or none): start counting again (D-016).
+            state = self._data.states[chore_id]
+            state.usage = 0.0
+            state.usage_reading = None
+            if state.marked_due_reason is DueReason.USAGE:
+                state.marked_due_at = state.marked_due_reason = None
+        if chore.tracks_usage:
+            self._apply_usage(chore, self._reading(chore), dt_util.utcnow())
         if {"assignees", "rotation"} & changes.keys():
             state = self._data.states[chore_id]
             if state.assignee not in chore.assignees:
@@ -643,10 +717,14 @@ class ChoreManager:
             )
         if completed_by is None:
             completed_by = self.person_for_context(context)
+        if chore.tracks_usage:
+            self._apply_usage(chore, self._reading(chore), now)
         # How late it was, measured against the overdue moment at `when`.
         ev_then = evaluate(chore, state, when, self.settings.thresholds, self.tz)
-        overdue_by = max(
-            (when - (ev_then.due + chore.grace_period)).total_seconds(), 0.0
+        overdue_by = (
+            max((when - (ev_then.due + chore.grace_period)).total_seconds(), 0.0)
+            if ev_then.due is not None
+            else 0.0
         )
         completion = Completion(
             id=new_id(),
@@ -657,6 +735,7 @@ class ChoreManager:
             completed_by=completed_by,
             note=note,
             was_overdue_by=overdue_by,
+            usage=round(state.usage, 3) if chore.tracks_usage else None,
             previous_state=state.as_dict(),
         )
         items = self._data.completions.setdefault(chore_id, [])
@@ -713,6 +792,9 @@ class ChoreManager:
         restored = ChoreState.from_dict(latest.previous_state)
         restored.last_status = self._data.states[chore_id].last_status
         self._data.states[chore_id] = restored
+        if chore.tracks_usage:
+            # Use since the completion still counts (D-016).
+            self._apply_usage(chore, self._reading(chore), dt_util.utcnow())
         await self._save()
         self._refresh([chore_id])
 
@@ -841,6 +923,30 @@ class ChoreManager:
         self._refresh(self._data.chores)
         self._schedule_household()
 
+    async def async_mark_due(
+        self, chore_id: str, context: Context | None = None
+    ) -> None:
+        """Make a chore due now, ahead of its time or usage limit (D-018)."""
+        chore = self.chore(chore_id)
+        state = self._data.states[chore_id]
+        if state.archived:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="already_done",
+                translation_placeholders={"name": chore.name},
+            )
+        now = dt_util.utcnow()
+        ev = self._evals[chore_id]
+        if ev.status in ATTENTION_STATUSES or (
+            state.marked_due_at is not None and state.marked_due_at <= now
+        ):
+            return
+        state.marked_due_at = now
+        state.marked_due_reason = DueReason.ACTION
+        state.snoozed_until = None
+        await self._save()
+        self._refresh([chore_id])
+
     async def async_reassign(
         self, chore_id: str, person: str | None, context: Context | None = None
     ) -> None:
@@ -885,7 +991,9 @@ class ChoreManager:
         old = self._data.states[chore.id]
         new = initial_state(chore, self.tz)
         last = old.last_completed
-        if last is not None and chore.is_repeating:
+        if last is not None and chore.is_repeating and chore.usage_only:
+            new.cycle_start = new.next_due = last
+        elif last is not None and chore.is_repeating:
             assert chore.due_every is not None
             assert chore.due_unit is not None
             new.cycle_start = last
@@ -908,6 +1016,10 @@ class ChoreManager:
         new.paused_at = old.paused_at
         new.paused_until = old.paused_until
         new.last_status = old.last_status
+        new.usage = old.usage
+        new.usage_reading = old.usage_reading
+        new.marked_due_at = old.marked_due_at
+        new.marked_due_reason = old.marked_due_reason
         return new
 
     def _resume_chore(self, chore: Chore, now: datetime) -> None:
@@ -949,7 +1061,8 @@ class ChoreManager:
 
     @callback
     def _chores_changed(self) -> None:
-        """Let the notifier follow new targets and assignees."""
+        """Follow new usage sensors; let the notifier follow targets and assignees."""
+        self._track_usage()
         if self.notifier is not None:
             self.notifier.async_update_watched()
 
@@ -1026,9 +1139,100 @@ class ChoreManager:
             and chore.season.contains(now.astimezone(self.tz).month)
         ):
             new = restart_cycle(chore, state, now, self.tz, advance=False)
+            # Wear while out of season still counts (D-016); a limit passed
+            # meanwhile makes the chore due from now.
+            new.usage = state.usage
+            if state.marked_due_reason is DueReason.USAGE:
+                new.marked_due_at = now
+                new.marked_due_reason = DueReason.USAGE
             self._data.states[chore.id] = new
             return True
         return False
+
+    # ------------------------------------------------------------------
+    # Usage (D-015, D-016)
+
+    def _reading(self, chore: Chore) -> float | None:
+        """Return the usage sensor's current value, or None if unusable."""
+        if chore.usage_entity is None:
+            return None
+        return _reading(self.hass.states.get(chore.usage_entity))
+
+    def _usage_unit(self, chore: Chore) -> str | None:
+        if chore.usage_entity is None:
+            return None
+        state = self.hass.states.get(chore.usage_entity)
+        return state.attributes.get("unit_of_measurement") if state else None
+
+    def _apply_usage(self, chore: Chore, value: float | None, now: datetime) -> bool:
+        """Count a new reading; return True if the chore's ring or status moved.
+
+        Unusable readings are ignored. A drop of more than USAGE_RESET_DROP
+        is a counter reset, so the new value is all new use; smaller drops
+        are noise and wait until the reading is back above the last one.
+        """
+        state = self._data.states[chore.id]
+        if chore.usage_limit is None:
+            return False
+        before = usage_progress(chore, state)
+        last = state.usage_reading
+        if value is not None and value != last:
+            if last is None or value > last:
+                state.usage += value - last if last is not None else 0.0
+                state.usage_reading = value
+            elif value < last * (1 - USAGE_RESET_DROP):
+                state.usage += max(value, 0.0)
+                state.usage_reading = value
+            self._delay_save()
+        marked = False
+        if state.usage >= chore.usage_limit and state.marked_due_at is None:
+            state.marked_due_at = now
+            state.marked_due_reason = DueReason.USAGE
+            marked = True
+        elif (
+            state.usage < chore.usage_limit
+            and state.marked_due_reason is DueReason.USAGE
+        ):
+            # The limit was raised above the use so far.
+            state.marked_due_at = state.marked_due_reason = None
+            marked = True
+        if marked:
+            self._delay_save()
+        return marked or usage_progress(chore, state) != before
+
+    @callback
+    def _track_usage(self) -> None:
+        """Listen to every usage sensor the chores use."""
+        if self._usage_unsub is not None:
+            self._usage_unsub()
+            self._usage_unsub = None
+        entities = sorted(
+            {
+                chore.usage_entity
+                for chore in self._data.chores.values()
+                if chore.tracks_usage and chore.usage_entity
+            }
+        )
+        if entities:
+            self._usage_unsub = async_track_state_change_event(
+                self.hass, entities, self._handle_usage
+            )
+
+    @callback
+    def _handle_usage(self, event: Event[EventStateChangedData]) -> None:
+        """Count use from a sensor and refresh the chores it moved."""
+        entity_id = event.data["entity_id"]
+        value = _reading(event.data["new_state"])
+        now = dt_util.utcnow()
+        moved = [
+            chore.id
+            for chore in self._data.chores.values()
+            if chore.tracks_usage
+            and chore.usage_entity == entity_id
+            and self._apply_usage(chore, value, now)
+        ]
+        if moved:
+            self._refresh(moved)
 
     def _schedule(self, chore_id: str, ev: Evaluation, now: datetime) -> None:
         self._cancel_timer(chore_id)
@@ -1076,12 +1280,37 @@ class ChoreManager:
         self._schedule_household()
 
 
+def _reading(state: State | None) -> float | None:
+    """Return a sensor state as a number, or None when it is not one."""
+    if state is None or state.state in (STATE_UNAVAILABLE, STATE_UNKNOWN):
+        return None
+    try:
+        value = float(state.state)
+    except ValueError:
+        return None
+    return value if value == value and abs(value) != float("inf") else None
+
+
 def _validate(chore: Chore) -> None:
     """Check a chore's settings are consistent."""
     if not chore.name.strip():
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="name_required"
         )
+    if (chore.usage_entity is None) != (chore.usage_limit is None):
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="usage_incomplete"
+        )
+    if chore.usage_entity is not None and chore.type is not ChoreType.INTERVAL:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="usage_interval_only"
+        )
+    if chore.usage_limit is not None and chore.usage_limit <= 0:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN, translation_key="usage_incomplete"
+        )
+    if chore.usage_only:
+        return
     if chore.type is ChoreType.INTERVAL:
         if not chore.due_every or chore.due_unit is None or chore.due_every < 1:
             raise ServiceValidationError(
