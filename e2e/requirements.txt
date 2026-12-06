@@ -4,7 +4,7 @@
 # with the manifests in homeassistant/components when the pin moves.
 -r ../requirements_test.txt
 home-assistant-frontend==20260128.6
-hassil==3.5.0
+hassil==3.13.1
 home-assistant-intents==2026.1.28
 PyTurboJPEG==1.8.0
 ha-ffmpeg==3.2.2
