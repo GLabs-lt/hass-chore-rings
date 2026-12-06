@@ -6,7 +6,7 @@
 home-assistant-frontend==20260128.6
 hassil==3.5.0
 home-assistant-intents==2026.1.28
-PyTurboJPEG==1.8.0
+PyTurboJPEG==2.6.1
 ha-ffmpeg==3.2.2
 mutagen==1.47.0
 pymicro-vad==1.0.1
