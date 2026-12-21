@@ -56,7 +56,11 @@ jobs:
             e2e/package-lock.json
 
       - name: Install Home Assistant
-        run: pip install -r e2e/requirements.txt
+        # Home Assistant only starts from a virtual environment, and
+        # e2e/scripts/start-ha.sh uses this one.
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r e2e/requirements.txt
 
       - name: Build the cards
         working-directory: frontend-src
