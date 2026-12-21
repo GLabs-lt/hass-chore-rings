@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { chore, createChore, isoIn, recreateChore } from "../support/chores";
 import { api } from "../support/ha";
 import { DASHBOARD, putView, sectionsView } from "../support/dashboard";
-import { holdRing, ring } from "../support/ui";
+import { holdRing, ring, toastUndo } from "../support/ui";
 
 const VIEW = `/${DASHBOARD}/compact`;
 const HOURS = "sensor.e2e_heat_pump_running_hours";
@@ -63,7 +63,7 @@ test("holding the compact ring completes the chore, and Undo takes it back", asy
   const card = compactCard(page, "Wash the towels");
   await holdRing(page, ring(card, "Wash the towels"));
   await expect.poll(async () => (await chore("Wash the towels")).last_completed).not.toBeNull();
-  await card.getByRole("menuitem", { name: "Undo" }).click();
+  await toastUndo(page).click();
   await expect.poll(async () => (await chore("Wash the towels")).last_completed).toBeNull();
 });
 

@@ -1,26 +1,25 @@
 /**
  * Shared behaviour for every Chore Rings card: the chore subscription, the
- * 30 s clock (paused off screen and in hidden tabs), the mini menu after a
+ * 30 s clock (paused off screen and in hidden tabs), the Undo toast after a
  * completion, the details dialog and colour overrides.
  */
 
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { property, query, state } from "lit/decorators.js";
 
-import { callChore, complete, skip, snoozeUntil, undo, undoThen } from "./actions";
+import { callChore, complete, toast, undo } from "./actions";
 import "./dialog";
 import type { ChoreRingsDialog, DialogMode } from "./dialog";
-import { dueText, liveProgress, liveStatus, overdueBadge } from "./logic";
+import { doneMessage, dueText, liveProgress, liveStatus, overdueBadge } from "./logic";
 import { t } from "./localize";
-import "./menu";
-import type { MenuAction } from "./menu";
 import { resolveAnimations } from "./ring";
 import "./ring";
 import { subscribeChores } from "./store";
 import type { AnimationMode, CardConfig, Chore, HomeAssistant, Snapshot } from "./types";
 
 const TICK_MS = 30_000;
-const MENU_MS = 10_000;
+/** How long the toast after a completion offers Undo. */
+const UNDO_TOAST_MS = 8_000;
 
 export abstract class ChoreCardBase extends LitElement {
   @property({ attribute: false }) hass?: HomeAssistant;
@@ -28,13 +27,11 @@ export abstract class ChoreCardBase extends LitElement {
   @state() protected snapshot?: Snapshot;
   @state() protected error?: string;
   @state() protected now = Date.now();
-  @state() protected menuFor?: string;
   @state() protected dialogChore?: string;
   @query("chore-rings-dialog") protected dialog?: ChoreRingsDialog;
 
   private _unsub?: () => void;
   private _timer?: number;
-  private _menuTimer?: number;
   private _visible = true;
   private _observer?: IntersectionObserver;
   private _onVisibility = () => this._syncClock();
@@ -78,7 +75,6 @@ export abstract class ChoreCardBase extends LitElement {
     this._unsub = undefined;
     window.clearInterval(this._timer);
     this._timer = undefined;
-    window.clearTimeout(this._menuTimer);
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {
@@ -124,30 +120,19 @@ export abstract class ChoreCardBase extends LitElement {
 
   protected async completeChore(chore: Chore): Promise<void> {
     if (!this.hass) return;
-    this.openMenu(chore.chore_id);
-    const ok = await complete(this, this.hass, chore.chore_id);
-    if (!ok) this.menuFor = undefined;
-  }
-
-  protected openMenu(id: string): void {
-    this.menuFor = id;
-    window.clearTimeout(this._menuTimer);
-    this._menuTimer = window.setTimeout(() => (this.menuFor = undefined), MENU_MS);
-  }
-
-  protected async onMenu(chore: Chore, action: MenuAction): Promise<void> {
-    if (!this.hass) return;
-    this.menuFor = undefined;
-    if (action === "undo") await undo(this, this.hass, chore.chore_id);
-    else if (action === "details") this.openDialog("details", chore.chore_id);
-    else {
-      const hass = this.hass;
-      const id = chore.chore_id;
-      await undoThen(
-        () => undo(this, hass, id),
-        () => (action === "skip" ? skip(this, hass, id) : snoozeUntil(this, hass, id, action.snooze)),
-      );
-    }
+    const id = chore.chore_id;
+    if (!(await complete(this, this.hass, id))) return;
+    // The update with the new due date normally arrives before the action
+    // returns; if it hasn't, leave the date out rather than show the old one.
+    const after = this.chore(id);
+    const updated = after && after.last_completed !== chore.last_completed;
+    const message = doneMessage(updated ? after : { ...chore, next_due: null }, Date.now(), this.uiLang);
+    toast(this, message, {
+      id: `chore-rings-done-${id}`,
+      duration: UNDO_TOAST_MS,
+      dismissable: true,
+      action: { text: this.l("action.undo"), action: () => void undo(this, this.hass!, id) },
+    });
   }
 
   protected async openDialog(mode: DialogMode, choreId?: string): Promise<void> {
@@ -162,7 +147,7 @@ export abstract class ChoreCardBase extends LitElement {
 
   // --- rendering helpers -----------------------------------------------
 
-  /** A chore's ring with its menu; `badge: false` leaves off the "+3d" badge. */
+  /** A chore's ring; `badge: false` leaves off the "+3d" badge. */
   protected renderRing(chore: Chore, size: number, index = 0, badge = true) {
     const status = liveStatus(chore, this.now);
     return html`<div class="ring-wrap">
@@ -183,14 +168,6 @@ export abstract class ChoreCardBase extends LitElement {
         @ring-complete=${() => this.completeChore(chore)}
         @ring-tap=${() => this.openDialog("details", chore.chore_id)}
       ></chore-rings-ring>
-      ${this.menuFor === chore.chore_id
-        ? html`<chore-rings-menu
-            class="menu"
-            .language=${this.uiLang}
-            .canSkip=${chore.type === "interval" && chore.repeats}
-            @menu-action=${(ev: CustomEvent<MenuAction>) => this.onMenu(chore, ev.detail)}
-          ></chore-rings-menu>`
-        : nothing}
     </div>`;
   }
 
@@ -273,12 +250,6 @@ export abstract class ChoreCardBase extends LitElement {
       position: relative;
       display: inline-flex;
       justify-content: center;
-    }
-    .menu {
-      position: absolute;
-      top: calc(100% + 4px);
-      z-index: 5;
-      min-width: 180px;
     }
     .empty {
       padding: 16px;

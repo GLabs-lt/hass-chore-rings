@@ -33,7 +33,9 @@ remembers its own choice; the list is the default.
 
 - **Hold** a ring to complete the chore. A thin inner ring fills while you
   hold; letting go early cancels it, so a stray tap never completes anything.
-- Right after, a **menu** offers Undo, Snooze, Skip and Details.
+- Right after, a message at the bottom of the screen says when the chore is due
+  again and offers **Undo** for 8 seconds. After that, Undo stays in the chore's
+  details for 10 minutes.
 - **Tap** a ring for details: history, notes, snooze, skip, pause, edit and
   delete.
 - In the agenda, **swipe right** to complete and **left** to snooze.

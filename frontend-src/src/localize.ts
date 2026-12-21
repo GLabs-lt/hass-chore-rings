@@ -123,6 +123,8 @@ const en = {
     unknown_chore: "Chore not found",
     choose_chore: "Choose a chore in the card editor",
     completed: "Completed",
+    done_toast: "Done: {name}",
+    due_again: "Due again {when}",
     vacation: "Vacation mode is on",
     anyone: "Leave everyone unticked if anyone can do it.",
     assignee: "Assignee",

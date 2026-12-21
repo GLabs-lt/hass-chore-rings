@@ -2,7 +2,7 @@ import { devices, expect, test, type Locator, type Page } from "@playwright/test
 
 import { chore, isoIn, recreateChore } from "../support/chores";
 import { DASHBOARD, putView, sectionsView } from "../support/dashboard";
-import { ring, stableCentre } from "../support/ui";
+import { ring, stableCentre, toastUndo } from "../support/ui";
 
 // The cards on a phone: real touch events (through the DevTools protocol),
 // not a mouse, on a Pixel 7 sized, touch-enabled page.
@@ -62,7 +62,7 @@ test("holding a finger on a ring completes the chore", async ({ page }) => {
   await page.goto(VIEW);
   const card = page.locator("chore-rings-card");
   await touch(page, await centre(ring(card, "Sweep the porch")), { holdMs: 900 });
-  await expect(card.getByRole("menu").getByRole("menuitem", { name: "Undo" })).toBeVisible();
+  await expect(toastUndo(page)).toBeVisible();
   await expect.poll(async () => (await chore("Sweep the porch")).status).toBe("on_track");
 });
 

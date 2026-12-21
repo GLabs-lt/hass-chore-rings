@@ -196,7 +196,7 @@ export class ChoreRingsPanel extends ChoreCardBase {
   }
 
   private _details(ev: Event, chore: Chore): void {
-    if ((ev.target as HTMLElement).closest("chore-rings-ring, chore-rings-menu")) return;
+    if ((ev.target as HTMLElement).closest("chore-rings-ring")) return;
     this.openDialog("details", chore.chore_id);
   }
 
@@ -361,9 +361,6 @@ export class ChoreRingsPanel extends ChoreCardBase {
       }
       .badge.due_soon {
         color: var(--chore-rings-due-soon);
-      }
-      .menu {
-        left: 0;
       }
       @media (max-width: 600px) {
         .badge {

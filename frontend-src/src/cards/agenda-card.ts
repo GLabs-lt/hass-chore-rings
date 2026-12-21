@@ -1,6 +1,6 @@
 /**
  * chore-rings-agenda-card: chores grouped Overdue / Today / This week / Later,
- * with small rings. Swipe right to complete (with the Undo menu), left to
+ * with small rings. Swipe right to complete (with an Undo toast), left to
  * snooze by the chore's default duration.
  */
 
@@ -37,7 +37,7 @@ export class ChoreRingsAgendaCard extends ChoreCardBase {
 
   private _down(ev: PointerEvent, chore: Chore): void {
     if (ev.pointerType === "mouse" && ev.button !== 0) return;
-    if ((ev.target as HTMLElement).closest("chore-rings-ring, chore-rings-menu")) return;
+    if ((ev.target as HTMLElement).closest("chore-rings-ring")) return;
     this._drag = { id: chore.chore_id, x0: ev.clientX, y0: ev.clientY, dx: 0, locked: false };
   }
 
@@ -111,8 +111,7 @@ export class ChoreRingsAgendaCard extends ChoreCardBase {
     const dx = this._drag?.id === chore.chore_id && this._drag.locked ? this._drag.dx : 0;
     const action = dx > 0 ? "done" : dx < 0 ? "snooze" : "";
     const armed = Math.abs(dx) >= SWIPE_PX;
-    const menuOpen = this.menuFor === chore.chore_id;
-    return html`<div class="row-wrap ${action} ${armed ? "armed" : ""} ${menuOpen ? "menu-open" : ""}">
+    return html`<div class="row-wrap ${action} ${armed ? "armed" : ""}">
       <div class="under">
         <span>${this.l("action.complete")}</span><span>${this.l("action.snooze")}</span>
       </div>
@@ -157,11 +156,6 @@ export class ChoreRingsAgendaCard extends ChoreCardBase {
       .row-wrap {
         position: relative;
         overflow: visible;
-      }
-      /* Each row is its own stacking context (it moves with transform), so
-         lift the one showing the mini menu above the rows below it. */
-      .row-wrap.menu-open {
-        z-index: 1;
       }
       .under {
         position: absolute;
@@ -221,9 +215,6 @@ export class ChoreRingsAgendaCard extends ChoreCardBase {
       }
       .sub {
         text-align: left;
-      }
-      .menu {
-        left: 0;
       }
       @media (prefers-reduced-motion: reduce) {
         .row {

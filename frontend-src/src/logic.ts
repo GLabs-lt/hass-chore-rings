@@ -84,6 +84,13 @@ export function statusLine(chore: Chore, now: number, language = "en"): string {
   return due ? `${label} · ${due}` : label;
 }
 
+/** What the toast says after a completion: "Done: Water the plants · Due again in 7 days". */
+export function doneMessage(chore: Chore, now: number, language = "en"): string {
+  const done = t(language, "info.done_toast").replace("{name}", () => chore.name);
+  if (chore.status === "done" || !chore.next_due) return done;
+  return `${done} · ${t(language, "info.due_again").replace("{when}", relativeTime(chore.next_due, now, language))}`;
+}
+
 /** Status at `now`, advancing past thresholds the server will cross later. */
 export function liveStatus(chore: Chore, now: number): Status {
   let base = chore.status;

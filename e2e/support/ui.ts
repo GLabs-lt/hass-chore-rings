@@ -52,7 +52,7 @@ function hits(locator: Locator, point: { x: number; y: number }): Promise<boolea
 
 /**
  * Put the mouse button down at `point` and check that the press reached
- * `target`, so a missed press fails here, by name, rather than as a menu or
+ * `target`, so a missed press fails here, by name, rather than as a toast or
  * state change that never comes.
  */
 export async function pressOn(page: Page, target: Locator, point: { x: number; y: number }): Promise<void> {
@@ -108,6 +108,11 @@ export async function holdRing(page: Page, ring: Locator): Promise<void> {
 /** The ring of one chore, found by its accessible label "<name>: <status>". */
 export function ring(scope: Page | Locator, name: string): Locator {
   return scope.getByRole("button", { name: new RegExp(`^${escape(name)}: `) });
+}
+
+/** The Undo button in Home Assistant's toast, shown after a completion. */
+export function toastUndo(page: Page): Locator {
+  return page.locator("notification-manager").getByRole("button", { name: "Undo" });
 }
 
 /** A `YYYY-MM-DDTHH:mm` value for a datetime-local input, `days` from now. */

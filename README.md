@@ -46,8 +46,8 @@ add the feature "Chore Rings: complete" for a mini ring and a Mark done button
 filters (area, person, status), adds and edits chores, and has a household
 history tab.
 
-**Hold** a ring to complete the chore; a menu then offers Undo, Snooze, Skip
-and Details. **Tap** a ring for details: history, notes, snooze, skip, pause,
+**Hold** a ring to complete the chore; a message at the bottom of the screen
+then offers **Undo**. **Tap** a ring for details: history, notes, snooze, skip, pause,
 edit and delete. In the agenda, **swipe right** to complete and **left** to
 snooze. The **+** button adds a chore.
 
