@@ -8,6 +8,10 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # Tied to the pinned Home Assistant; see e2e/requirements.txt.
+      - dependency-name: hassil
+      - dependency-name: home-assistant-intents
   - package-ecosystem: npm
     directory: /frontend-src
     schedule:
