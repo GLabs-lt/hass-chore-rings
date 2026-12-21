@@ -1,11 +1,11 @@
 ---
 id: D-003
 title: Completing from a card
-status: accepted
+status: superseded
 date: 2026-11-29
 tags: [cards, interaction]
 supersedes: []
-superseded_by: null
+superseded_by: D-021
 ---
 
 # D-003: Completing from a card

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { undoThen } from "../src/actions";
 import { ALL_EMOJI, isSingleEmoji, singleEmoji, suggestEmoji } from "../src/emoji";
 import { draftFrom as draftFromChore, draftToData, setRepeats } from "../src/form-data";
 import {
   agendaGroups,
   bucket,
+  doneMessage,
   dueText,
   filterChores,
   groupByDay,
@@ -261,16 +261,13 @@ test("tile feature finds the chore by status sensor or chore_id attribute", () =
   assert.equal(choreForEntity([c], undefined), undefined);
 });
 
-test("skip or snooze from the mini menu stops when the undo fails", async () => {
-  const calls: string[] = [];
-  const step = (name: string, ok: boolean) => async () => {
-    calls.push(name);
-    return ok;
-  };
-  assert.equal(await undoThen(step("undo", false), step("skip", true)), false);
-  assert.deepEqual(calls, ["undo"]);
-  assert.equal(await undoThen(step("undo", true), step("skip", true)), true);
-  assert.deepEqual(calls, ["undo", "undo", "skip"]);
+test("the toast after a completion names the chore and when it's due again", () => {
+  const now = Date.parse("2026-11-29T12:00:00Z");
+  const next_due = "2026-12-02T12:00:00Z";
+  assert.equal(doneMessage(chore({ next_due }), now), "Done: Water plants · Due again in 3 days");
+  assert.equal(doneMessage(chore({ next_due: null }), now), "Done: Water plants");
+  assert.equal(doneMessage(chore({ next_due, status: "done" }), now), "Done: Water plants");
+  assert.equal(doneMessage(chore({ name: "Wash $& go", next_due: null }), now), "Done: Wash $& go");
 });
 
 test("emoji guess matches whole words and prefers the longest", () => {

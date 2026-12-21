@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { chore } from "../support/chores";
-import { holdRing, openPanel, ring } from "../support/ui";
+import { holdRing, openPanel, ring, toastUndo } from "../support/ui";
 
 test("the panel switches between list and rings, and remembers the choice", async ({ page }) => {
   await openPanel(page);
@@ -54,6 +54,6 @@ test("a ring in the rings view opens details on tap and completes on hold", asyn
 
   await holdRing(page, ring(panel.locator(".tile"), "Refresh the pet water"));
   await expect.poll(async () => (await chore("Refresh the pet water")).last_completed).not.toBe(before);
-  await panel.getByRole("menuitem", { name: "Undo" }).click();
+  await toastUndo(page).click();
   await expect.poll(async () => (await chore("Refresh the pet water")).last_completed).toBe(before);
 });

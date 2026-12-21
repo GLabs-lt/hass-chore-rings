@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 
-import { chore, createChore, isoIn } from "../support/chores";
-import { getChores, getState } from "../support/ha";
+import { chore, createChore, isoIn, recreateChore } from "../support/chores";
+import { callService, getChores, getState } from "../support/ha";
 import { DASHBOARD, putView, sectionsView } from "../support/dashboard";
-import { holdRing, ring } from "../support/ui";
+import { holdRing, ring, toastUndo } from "../support/ui";
 
 const VIEW = `/${DASHBOARD}/more`;
 
@@ -49,8 +49,21 @@ test("the grid card groups by area and completes from a hold, with Undo reachabl
   await expect(card.getByRole("heading", { name: "No area" })).toBeVisible();
   await holdRing(page, ring(card, "Flea and tick treatment"));
   await expect.poll(async () => (await chore("Flea and tick treatment")).last_completed).not.toBeNull();
-  await card.getByRole("menuitem", { name: "Undo" }).click();
+  await toastUndo(page).click();
   await expect.poll(async () => (await chore("Flea and tick treatment")).last_completed).toBeNull();
+});
+
+test("Undo stays available when completing removes the chore from its card", async ({ page }) => {
+  await recreateChore({ name: "Dust the shelves", emoji: "🪶", due_after: 7, due_unit: "day", start: isoIn(-9) });
+  await putView(sectionsView("attention", [{ type: "custom:chore-rings-grid-card", hide_on_track: true }]));
+  await page.goto("/chores-e2e/attention");
+  const shelves = ring(page.locator("chore-rings-grid-card"), "Dust the shelves");
+  await holdRing(page, shelves);
+  await expect(shelves).toBeHidden();
+  await toastUndo(page).click();
+  await expect(shelves).toBeVisible();
+  expect((await chore("Dust the shelves")).last_completed).toBeNull();
+  await callService("chore_rings", "delete_chore", { chore_id: (await chore("Dust the shelves")).chore_id });
 });
 
 test("the person cards show each person's chores", async ({ page }) => {

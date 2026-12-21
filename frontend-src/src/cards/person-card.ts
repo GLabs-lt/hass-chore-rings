@@ -86,7 +86,7 @@ export class ChoreRingsPersonCard extends ChoreCardBase {
   }
 
   private _open(ev: Event, chore: Chore): void {
-    if ((ev.target as HTMLElement).closest("chore-rings-ring, chore-rings-menu")) return;
+    if ((ev.target as HTMLElement).closest("chore-rings-ring")) return;
     this.openDialog("details", chore.chore_id);
   }
 
@@ -154,9 +154,6 @@ export class ChoreRingsPersonCard extends ChoreCardBase {
       }
       .sub {
         text-align: left;
-      }
-      .menu {
-        left: 0;
       }
     `,
   ];

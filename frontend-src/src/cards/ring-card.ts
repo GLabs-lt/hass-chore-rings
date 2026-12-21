@@ -127,9 +127,6 @@ export class ChoreRingsCard extends ChoreCardBase {
         padding: 8px 12px;
         min-width: 0;
       }
-      .row .menu {
-        left: 0;
-      }
       .row .text {
         flex: 1;
         min-width: 0;

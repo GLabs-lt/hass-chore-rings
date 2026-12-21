@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import { chore } from "../support/chores";
 import { getState } from "../support/ha";
-import { holdRing, pressOn, ring, stableCentre } from "../support/ui";
+import { holdRing, pressOn, ring, stableCentre, toastUndo } from "../support/ui";
 
 const DASHBOARD = "/chores-e2e/home";
 
@@ -16,12 +16,11 @@ test("holding the ring completes a chore, and Undo takes it back", async ({ page
   const card = page.locator("chore-rings-card");
   await holdRing(page, ring(card, "Clean the litter box"));
 
-  const menu = card.getByRole("menu");
-  await expect(menu.getByRole("menuitem", { name: "Undo" })).toBeVisible();
+  await expect(page.locator("notification-manager").getByText(/Done: Clean the litter box · Due again/).first()).toBeVisible();
   await expect.poll(async () => (await chore("Clean the litter box")).last_completed).not.toBeNull();
   await expect(card.getByText(/Last done:\s*this minute by Test User/)).toBeVisible();
 
-  await menu.getByRole("menuitem", { name: "Undo" }).click();
+  await toastUndo(page).click();
   await expect.poll(async () => (await chore("Clean the litter box")).last_completed).toBeNull();
   await expect(card.getByText(/Last done:\s*Never/)).toBeVisible();
 });
@@ -37,20 +36,20 @@ test("a quick tap opens the details dialog instead of completing", async ({ page
   await expect(dialog).toBeHidden();
 });
 
-test("Snooze from the mini menu snoozes instead of completing", async ({ page }) => {
+test("Snooze in the details dialog snoozes the chore", async ({ page }) => {
   await openDashboard(page);
   const card = page.locator("chore-rings-card");
-  await holdRing(page, ring(card, "Clean the litter box"));
-  const menu = card.getByRole("menu");
-  await menu.getByRole("menuitem", { name: "Snooze" }).click();
-  await menu.getByRole("menuitem", { name: "Tomorrow" }).click();
+  await ring(card, "Clean the litter box").click();
+  const dialog = card.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Snooze" }).click();
+  await dialog.getByRole("button", { name: "Tomorrow" }).click();
 
   await expect.poll(async () => (await chore("Clean the litter box")).status).toBe("snoozed");
   const snoozed = await chore("Clean the litter box");
-  // Snoozing replaces the completion it was opened from.
   expect(snoozed.last_completed).toBeNull();
   expect(new Date(String(snoozed.snoozed_until)).getTime()).toBeGreaterThan(Date.now() + 3_600_000);
   await expect.poll(async () => (await getState("sensor.clean_the_litter_box_status"))?.state).toBe("snoozed");
+  await dialog.getByRole("button", { name: "Close" }).click();
   await expect(card.getByText("Snoozed")).toBeVisible();
 });
 
@@ -64,8 +63,8 @@ test("the agenda card completes an overdue chore and moves it out of Overdue", a
   await expect(agenda.getByRole("heading", { name: "Overdue" })).toBeHidden();
   await expect.poll(async () => (await getState("binary_sensor.take_out_the_trash_overdue"))?.state).toBe("off");
 
-  // Details from the mini menu shows who did it and its history.
-  await agenda.getByRole("menuitem", { name: "Details" }).click();
+  // Its details show who did it.
+  await ring(agenda, "Take out the trash").click();
   const dialog = agenda.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Take out the trash" })).toBeVisible();
   await expect(dialog.getByText("this minute by Test User")).toBeVisible();
