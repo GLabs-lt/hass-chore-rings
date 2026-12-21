@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
@@ -11,7 +12,6 @@ from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.typing import UndefinedType
 from homeassistant.util import slugify
 
 from .const import (
@@ -22,6 +22,11 @@ from .const import (
     SIGNAL_CHORE_ADDED,
 )
 from .coordinator import ChoreManager
+
+if TYPE_CHECKING:
+    # Only named in annotations; importing it at runtime logs a deprecation
+    # warning on newer Home Assistant versions.
+    from homeassistant.helpers.typing import UndefinedType
 
 
 def device_info(entry: ConfigEntry) -> DeviceInfo:

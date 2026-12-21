@@ -1,15 +1,19 @@
-# Python side of the e2e tests: the Home Assistant the unit tests already pin
-# (through pytest-homeassistant-custom-component), plus the requirements of
-# the integrations its frontend and websocket API load. When the pin moves,
-# check these against the manifests in homeassistant/components. hassil and
-# home-assistant-intents must match that Home Assistant exactly (newer ones
-# break its conversation integration), so Dependabot skips them.
--r ../requirements_test.txt
-home-assistant-frontend==20260128.6
-hassil==3.5.0
-home-assistant-intents==2026.1.28
-PyTurboJPEG==2.6.1
+# Python side of the e2e tests: the newest Home Assistant, plus the requirements
+# of the integrations its frontend and websocket API load. The unit tests may
+# run an older one, because pytest-homeassistant-custom-component picks theirs.
+# When homeassistant moves, copy the other versions from the manifests in
+# homeassistant/components. Dependabot only bumps homeassistant here, as
+# mismatched versions can stop Home Assistant's integrations from loading.
+homeassistant==2026.12.3
+aiohasupervisor==0.11.0
+gazetteer-matcher==1.1.0
 ha-ffmpeg==3.2.2
-mutagen==1.47.0
-pymicro-vad==2.1.0
-pyspeex-noise==2.0.1
+hassil==3.13.1
+home-assistant-frontend==20261125.7
+home-assistant-intents==2026.12.1
+infrared-protocols==10.9.0
+mutagen==1.48.1
+pymicro-vad==1.0.1
+pyspeex-noise==1.0.2
+PyTurboJPEG==1.8.3
+rf-protocols==4.3.0

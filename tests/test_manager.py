@@ -79,7 +79,13 @@ async def test_create_makes_entities(hass: HomeAssistant, plants: str) -> None:
     assert hass.states.get("button.water_plants_complete") is not None
     assert hass.states.get("button.water_plants_snooze") is not None
     assert hass.states.get("todo.chore_rings").state == "1"
-    assert hass.states.get("todo.chore_rings").attributes["friendly_name"] == "Chores"
+    # The entity is named "Chores"; Home Assistant puts the device name in front.
+    todo = er.async_get(hass).async_get("todo.chore_rings")
+    assert todo.original_name == "Chores"
+    assert (
+        hass.states.get("todo.chore_rings").attributes["friendly_name"]
+        == "Chore Rings Chores"
+    )
 
 
 async def test_all_entities_on_one_device(
