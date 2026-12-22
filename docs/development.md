@@ -3,7 +3,7 @@
 ## Requirements
 
 - Python 3.14 (the newest Home Assistant needs it)
-- Node.js 22 (for the cards)
+- Node.js 26 (for the cards)
 - Home Assistant 2026.1 or newer as the target
 
 ## Repository layout
