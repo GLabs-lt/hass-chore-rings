@@ -485,8 +485,14 @@ async def test_digest_and_weekly(hass: HomeAssistant, entry, freezer, phone) -> 
     await hass.services.async_call(
         DOMAIN, "complete", {"chore_id": late["chore_id"]}, blocking=True
     )
-    freezer.move_to("2026-12-06 17:59:30+02:00")
-    await tick(hass, freezer, timedelta(seconds=31))
+    # One timer at a time: timers that are due in the same step fire in no
+    # particular order.
+    await tick(hass, freezer, timedelta(hours=10))  # Saturday 18:01
+    assert len(phone) == 1
+    await tick(hass, freezer, timedelta(hours=14))  # Sunday 08:01
+    assert [c.data["title"] for c in phone] == ["Chores today"] * 2
+    await tick(hass, freezer, timedelta(hours=10))  # Sunday 18:01
+    assert len(phone) == 3
     assert phone[-1].data["title"] == "Chores this week"
     assert messages(phone)[-1].startswith("1 completions (Someone 1). 1 done late")
 
