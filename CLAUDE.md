@@ -22,7 +22,7 @@ notifications and bundled Lovelace cards. Distributed through HACS.
 ## Commands
 
 ```bash
-pip install -r requirements_dev.txt     # Python 3.13
+pip install -r requirements_dev.txt     # Python 3.14
 ruff check . && ruff format --check .   # lint
 pytest                                  # tests
 cd frontend-src && npm ci && npm run typecheck && npm run build   # cards

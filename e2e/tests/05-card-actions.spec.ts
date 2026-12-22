@@ -50,6 +50,8 @@ test("Snooze in the details dialog snoozes the chore", async ({ page }) => {
   expect(new Date(String(snoozed.snoozed_until)).getTime()).toBeGreaterThan(Date.now() + 3_600_000);
   await expect.poll(async () => (await getState("sensor.clean_the_litter_box_status"))?.state).toBe("snoozed");
   await dialog.getByRole("button", { name: "Close" }).click();
+  // The dialog shows the status too, until it has finished closing.
+  await expect(dialog).toBeHidden();
   await expect(card.getByText("Snoozed")).toBeVisible();
 });
 

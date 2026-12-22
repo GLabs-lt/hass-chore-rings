@@ -9,9 +9,21 @@ updates:
     schedule:
       interval: weekly
     ignore:
-      # Tied to the pinned Home Assistant; see e2e/requirements.txt.
+      # These follow the pinned Home Assistant; see requirements_test.txt and
+      # e2e/requirements.txt.
+      - dependency-name: habluetooth
+      - dependency-name: aiohasupervisor
+      - dependency-name: gazetteer-matcher
+      - dependency-name: ha-ffmpeg
       - dependency-name: hassil
+      - dependency-name: home-assistant-frontend
       - dependency-name: home-assistant-intents
+      - dependency-name: infrared-protocols
+      - dependency-name: mutagen
+      - dependency-name: pymicro-vad
+      - dependency-name: pyspeex-noise
+      - dependency-name: PyTurboJPEG
+      - dependency-name: rf-protocols
   - package-ecosystem: npm
     directory: /frontend-src
     schedule:

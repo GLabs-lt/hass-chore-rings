@@ -2,7 +2,7 @@
 
 ## Requirements
 
-- Python 3.13
+- Python 3.14 (the newest Home Assistant needs it)
 - Node.js 22 (for the cards)
 - Home Assistant 2026.1 or newer as the target
 
@@ -103,7 +103,7 @@ frequent updates.
 ## Python setup
 
 ```bash
-python3.13 -m venv .venv
+python3.14 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements_dev.txt
 pytest
@@ -111,8 +111,9 @@ ruff check . && ruff format .
 ```
 
 `pytest-homeassistant-custom-component` pins a matching `homeassistant`
-version, so bumping it in `requirements_test.txt` is how the tested HA version
-moves forward.
+version, so bumping it in `requirements_test.txt` is how the unit tests move to
+a newer one. It can trail the newest release, so the end-to-end tests pin
+`homeassistant` themselves in `e2e/requirements.txt`.
 
 ## Running in Home Assistant
 

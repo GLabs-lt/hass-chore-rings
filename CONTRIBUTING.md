@@ -47,8 +47,8 @@ and the restart. CI runs it on pull requests that touch the integration, the
 cards or the tests, and nightly.
 
 ```bash
-# Once: Python 3.13 venv with Home Assistant and the packages its frontend needs
-python3.13 -m venv .venv && source .venv/bin/activate
+# Once: Python 3.14 venv with Home Assistant and the packages its frontend needs
+python3.14 -m venv .venv && source .venv/bin/activate
 pip install -r e2e/requirements.txt
 
 # Build the cards (the tests use the real bundle)
@@ -77,7 +77,7 @@ run in file order in one worker. The test-only `e2e_notify` integration in
 like a Companion app phone so it gets the full payload (buttons, tag). Both
 record each message in the entity's attributes, until a restart. A tapped
 phone button is simulated by firing `mobile_app_notification_action`. `e2e/requirements.txt` pins the frontend and a few
-packages Home Assistant's own integrations need; bump them with the
-`homeassistant` version that `requirements_test.txt` pulls in.
+packages Home Assistant's own integrations need; bump them
+together with the `homeassistant` version there, as the file explains.
 
 See [docs/development.md](docs/development.md) for setting up a dev environment.

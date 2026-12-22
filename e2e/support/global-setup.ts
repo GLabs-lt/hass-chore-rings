@@ -9,7 +9,7 @@ import { join } from "node:path";
 
 import { chromium } from "@playwright/test";
 
-import { AUTH_DIR, CLIENT_ID, HA_URL, TOKENS_FILE, USER, api, tokenRequest } from "./ha";
+import { AUTH_DIR, CLIENT_ID, HA_URL, TOKENS_FILE, USER, api, tokenRequest, ws } from "./ha";
 
 async function post<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${HA_URL}${path}`, {
@@ -64,6 +64,16 @@ async function onboard(): Promise<{ token: string; fresh: boolean }> {
   return { token, fresh: true };
 }
 
+/**
+ * Keep the `http:` settings from configuration.yaml. Home Assistant treats
+ * them as a trial: until confirmed it shows a dialog over every page, and it
+ * restarts without them after five minutes.
+ */
+async function confirmHttpConfig(): Promise<void> {
+  const { pending } = await ws<{ pending: unknown }>({ type: "http/config" });
+  if (pending) await ws({ type: "http/config/promote" });
+}
+
 async function addMockNotify(token: string): Promise<void> {
   const flow = await api<{ type: string }>("POST", "/api/config/config_entries/flow", { handler: "e2e_notify" }, token);
   if (flow.type !== "create_entry") throw new Error(`e2e_notify flow: ${JSON.stringify(flow)}`);
@@ -106,6 +116,7 @@ async function login(): Promise<void> {
 export default async function globalSetup(): Promise<void> {
   const { token, fresh } = await onboard();
   if (fresh) {
+    await confirmHttpConfig();
     await removeFailedEntries(token);
     await addMockNotify(token);
   }

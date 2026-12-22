@@ -59,7 +59,8 @@ async def test_upcoming_due_dates(
 
     state = hass.states.get(CALENDAR_ENTITY_ID)
     assert state is not None
-    assert state.name == "Chores"
+    # Home Assistant puts the device name in front of the entity name.
+    assert state.name == "Chore Rings Chores"
     assert state.attributes["message"] == "Feed fish"
 
 

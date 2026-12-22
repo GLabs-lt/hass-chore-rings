@@ -40,6 +40,9 @@ only gets its status sensor. Everything else still works through the
 
 ### The Chores to-do list
 
+Newer Home Assistant versions put the device name in front, so the list and the
+calendar can appear as "Chore Rings Chores".
+
 `todo.chore_rings` shows every chore, overdue and due first, in the To-do
 panel and to Assist. Ticking an item completes the chore, and unticking it
 within 10 minutes undoes that. Adding an item creates a one-off chore (due by

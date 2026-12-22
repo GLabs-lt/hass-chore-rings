@@ -11,8 +11,9 @@ test("sets who gets notified in the options flow", async ({ page }) => {
   await flow.getByText("Notifications", { exact: true }).click();
 
   await page.getByText("Select an entity").first().click();
-  await page.getByRole("textbox", { name: "Search" }).fill("E2E phone");
-  await page.getByRole("dialog", { name: "Select option" }).getByText("E2E phone").first().click();
+  const options = page.getByRole("dialog", { name: "Select option" });
+  await options.getByPlaceholder("Search").fill("E2E phone");
+  await options.getByText("E2E phone").first().click();
   await expect(flow.getByText("E2E phone").first()).toBeVisible();
   await page.getByRole("button", { name: "Submit" }).click();
   await expect(page.getByText("Options successfully saved.")).toBeVisible();

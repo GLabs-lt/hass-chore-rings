@@ -23,7 +23,8 @@ test.beforeAll(async () => {
 test("adds the agenda card from the card picker", async ({ page }) => {
   await page.goto(`/${DASHBOARD}/home?edit=1`);
   await page.getByRole("button", { name: "Add card" }).click();
-  await page.getByRole("textbox", { name: "Search cards" }).fill("Chore Rings");
+  await page.getByRole("tab", { name: "By card" }).click();
+  await page.getByPlaceholder("Search cards").fill("Chore Rings");
   // The picker renders a live preview of each card, which takes a moment.
   const agenda = page.getByText("Chore Rings: agenda", { exact: true });
   await expect(agenda).toBeVisible({ timeout: 30_000 });

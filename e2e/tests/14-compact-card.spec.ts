@@ -85,7 +85,8 @@ test("the card editor switches the ring card between compact and full", async ({
   await page.locator("hui-card-edit-mode").filter({ hasText: "Wash the towels" }).click();
   const compact = page.getByRole("switch", { name: "Compact" });
   await expect(compact).toBeChecked();
-  await compact.click();
+  // The drawn thumb covers the input, so click the switch around it.
+  await page.locator("ha-switch").filter({ has: compact }).click();
   await expect(compact).not.toBeChecked();
   // The preview shows the full card again.
   await expect(page.locator("chore-rings-card").getByText(/Last done/)).toBeVisible();
