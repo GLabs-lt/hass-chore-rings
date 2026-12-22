@@ -255,6 +255,11 @@ class Chore:
     usage_mode: UsageMode = UsageMode.WHICHEVER_FIRST
 
     @property
+    def title(self) -> str:
+        """Return the name led by the emoji, as lists and messages show it."""
+        return f"{self.emoji} {self.name}" if self.emoji else self.name
+
+    @property
     def is_repeating(self) -> bool:
         """Return True for an interval chore that repeats."""
         return self.type is ChoreType.INTERVAL and self.repeats

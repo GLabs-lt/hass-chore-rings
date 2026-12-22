@@ -18,7 +18,8 @@ area is used for grouping and filtering.
 | `button.<chore>_snooze` | | Snoozes by the chore's snooze duration |
 | `switch.<chore>_notifications` | on / off | Turns the chore's notifications on or off |
 
-`progress` and `days_until_due` are not recorded in history, and progress
+`progress`, `days_until_due`, `usage` and `usage_progress` are not recorded in
+history, nor are the lists of chores on the household sensors, and progress
 sensors refresh at most every 15 minutes (every minute for chores with
 intervals under a day), so the recorder stays small.
 

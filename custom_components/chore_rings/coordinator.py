@@ -8,12 +8,11 @@ re-schedules the chore's timer. Inputs never write state directly.
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
-from datetime import datetime, time, timedelta, tzinfo
+from datetime import datetime, timedelta, tzinfo
 import logging
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import (
     EVENT_CORE_CONFIG_UPDATE,
     STATE_UNAVAILABLE,
@@ -39,24 +38,6 @@ from homeassistant.helpers.event import (
 from homeassistant.util import dt as dt_util
 
 from .const import (
-    CONF_DEFAULT_DUE_TIME,
-    CONF_DEFAULT_TARGETS,
-    CONF_DIGEST_SPEAKERS,
-    CONF_DIGEST_TARGETS,
-    CONF_DIGEST_TIME,
-    CONF_DUE_SOON_AT,
-    CONF_DUE_SOON_BEFORE,
-    CONF_GRACE_PERIOD,
-    CONF_HOME_ONLY,
-    CONF_MINIMAL_ENTITIES,
-    CONF_QUIET_END,
-    CONF_QUIET_START,
-    CONF_TTS_ENGINE,
-    CONF_WEEKLY_SUMMARY,
-    DEFAULT_DUE_SOON_AT,
-    DEFAULT_DUE_TIME,
-    DEFAULT_QUIET_END,
-    DEFAULT_QUIET_START,
     DEFAULT_SNOOZE,
     DOMAIN,
     EVENT_COMPLETED,
@@ -90,7 +71,6 @@ from .models import (
 from .notify import Notifier
 from .scheduler import (
     Evaluation,
-    Thresholds,
     add_interval,
     due_soon_time,
     effective_thresholds,
@@ -102,6 +82,7 @@ from .scheduler import (
     state_after_resume,
     usage_progress,
 )
+from .settings import Settings
 from .statistics import ChoreStatistics
 from .store import ChoreRingsStore, StoreData
 
@@ -121,18 +102,17 @@ STATUS_ORDER = {
 }
 PRIORITY_ORDER = {Priority.HIGH: 0, Priority.NORMAL: 1, Priority.LOW: 2}
 
-# Schedule fields: changing any of them recalculates the chore's state.
-SCHEDULE_FIELDS = frozenset(
-    {
-        "type",
-        "start",
-        "due_every",
-        "due_unit",
-        "repeats",
-        "repeat_from",
-        "end",
-        "usage_mode",
-    }
+# What the schedule depends on: a change in any of these (compared by value)
+# recalculates the chore's state.
+SCHEDULE_FIELDS = (
+    "type",
+    "start",
+    "due_every",
+    "due_unit",
+    "repeats",
+    "repeat_from",
+    "end",
+    "usage_only",
 )
 # A drop of more than this share of the last reading is a counter reset
 # (as Home Assistant treats total_increasing sensors); smaller ones are noise.
@@ -141,69 +121,12 @@ USAGE_RESET_DROP = 0.1
 NEVER = datetime.max.replace(tzinfo=dt_util.UTC)
 
 
-@dataclass(slots=True)
-class Settings:
-    """Global settings from the config entry."""
-
-    default_due_time: time = time(9, 0)
-    thresholds: Thresholds = field(default_factory=Thresholds)
-    default_grace_period: timedelta = timedelta(0)
-    minimal_entities: bool = False
-    quiet_start: time | None = time(22, 0)
-    quiet_end: time | None = time(7, 0)
-    default_targets: list[str] = field(default_factory=list)
-    home_only: bool = False
-    digest_time: time | None = None
-    digest_targets: list[str] = field(default_factory=list)
-    weekly_summary: bool = False
-    # media_player.* / assist_satellite.* entities that read the digest aloud.
-    digest_speakers: list[str] = field(default_factory=list)
-    tts_engine: str | None = None
-
-    @classmethod
-    def from_entry(cls, entry: ConfigEntry) -> Settings:
-        """Read settings from entry data, overridden by options."""
-        conf = {**entry.data, **entry.options}
-        due_time = dt_util.parse_time(conf.get(CONF_DEFAULT_DUE_TIME, DEFAULT_DUE_TIME))
-        before = _duration(conf.get(CONF_DUE_SOON_BEFORE))
-        grace = _duration(conf.get(CONF_GRACE_PERIOD)) or timedelta(0)
-        due_soon_at = conf.get(CONF_DUE_SOON_AT, DEFAULT_DUE_SOON_AT)
-        return cls(
-            default_due_time=due_time or time(9, 0),
-            thresholds=Thresholds(
-                due_soon_at=float(due_soon_at) if due_soon_at else None,
-                due_soon_before=before or None,
-            ),
-            default_grace_period=grace,
-            minimal_entities=bool(conf.get(CONF_MINIMAL_ENTITIES, False)),
-            quiet_start=_time(conf.get(CONF_QUIET_START, DEFAULT_QUIET_START)),
-            quiet_end=_time(conf.get(CONF_QUIET_END, DEFAULT_QUIET_END)),
-            default_targets=list(conf.get(CONF_DEFAULT_TARGETS) or []),
-            home_only=bool(conf.get(CONF_HOME_ONLY, False)),
-            digest_time=_time(conf.get(CONF_DIGEST_TIME)),
-            digest_targets=list(conf.get(CONF_DIGEST_TARGETS) or []),
-            weekly_summary=bool(conf.get(CONF_WEEKLY_SUMMARY, False)),
-            digest_speakers=list(conf.get(CONF_DIGEST_SPEAKERS) or []),
-            tts_engine=conf.get(CONF_TTS_ENGINE) or None,
-        )
-
-
-def _time(value: Any) -> time | None:
-    """Parse an optional time of day from a config entry."""
-    if not value:
+def loaded_manager(hass: HomeAssistant) -> ChoreManager | None:
+    """Return the chore manager, or None while the integration isn't set up."""
+    entries = hass.config_entries.async_entries(DOMAIN)
+    if not entries or entries[0].state is not ConfigEntryState.LOADED:
         return None
-    return value if isinstance(value, time) else dt_util.parse_time(str(value))
-
-
-def _duration(value: Any) -> timedelta | None:
-    """Parse a duration from a config entry (selector dict or seconds)."""
-    if value is None:
-        return None
-    if isinstance(value, timedelta):
-        return value
-    if isinstance(value, dict):
-        return timedelta(**{k: float(v) for k, v in value.items() if v})
-    return timedelta(seconds=float(value))
+    return entries[0].runtime_data
 
 
 class ChoreManager:
@@ -345,6 +268,11 @@ class ChoreManager:
             if assignee := self._data.states[chore_id].assignee:
                 found.add(assignee)
         return sorted(found)
+
+    def person_name(self, person: str) -> str:
+        """Return a person's display name, or the entity id if there is none."""
+        state = self.hass.states.get(person)
+        return state.name if state else person
 
     def person_summary(self, person: str) -> dict[str, Any]:
         """Return one person's chores, counts, streak and completions this week."""
@@ -588,6 +516,12 @@ class ChoreManager:
         self, fields: dict[str, Any], context: Context | None = None
     ) -> Chore:
         """Create a chore from validated fields."""
+        chore = self._new_chore(fields)
+        await self._add_chores([chore], context)
+        return chore
+
+    def _new_chore(self, fields: dict[str, Any]) -> Chore:
+        """Build and check a chore, without adding it yet."""
         now = dt_util.utcnow()
         fields = dict(fields)
         fields.setdefault("type", ChoreType.INTERVAL)
@@ -596,24 +530,35 @@ class ChoreManager:
             fields["start"] = now
         chore = Chore(id=new_id(), created_at=now, **fields)
         _validate(chore)
-        self._data.chores[chore.id] = chore
-        state = initial_state(chore, self.tz)
-        state.assignee = _first_assignee(chore)
-        self._data.states[chore.id] = state
-        if chore.tracks_usage:
-            self._apply_usage(chore, self._reading(chore), now)
-        await self._save()
-        self._refresh([chore.id], announce=False)
-        self._chores_changed()
-        async_dispatcher_send(self.hass, SIGNAL_CHORE_ADDED, chore.id)
-        self._fire(EVENT_CREATED, {"chore_id": chore.id, "name": chore.name}, context)
         return chore
+
+    async def _add_chores(self, chores: list[Chore], context: Context | None) -> None:
+        """Add new chores: one save, then entities and an event for each."""
+        now = dt_util.utcnow()
+        for chore in chores:
+            self._data.chores[chore.id] = chore
+            state = initial_state(chore, self.tz)
+            state.assignee = _first_assignee(chore)
+            self._data.states[chore.id] = state
+            if chore.tracks_usage:
+                self._apply_usage(chore, self._reading(chore), now)
+        # Evaluated before the save: anything that runs while the file is
+        # written already sees the new chores.
+        self._refresh([chore.id for chore in chores], announce=False)
+        await self._save()
+        self._chores_changed()
+        for chore in chores:
+            async_dispatcher_send(self.hass, SIGNAL_CHORE_ADDED, chore.id)
+            self._fire(
+                EVENT_CREATED, {"chore_id": chore.id, "name": chore.name}, context
+            )
 
     async def async_import_chores(
         self, chores: list[dict[str, Any]], context: Context | None = None
     ) -> tuple[list[Chore], list[str]]:
         """Create several chores, skipping names that already exist.
 
+        All of them are checked first, so one bad chore means none are created.
         Returns the created chores and the names that were skipped.
         """
         existing = {c.name.casefold() for c in self._data.chores.values()}
@@ -625,7 +570,9 @@ class ChoreManager:
                 skipped.append(name)
                 continue
             existing.add(name.casefold())
-            created.append(await self.async_create_chore(fields, context))
+            created.append(self._new_chore(fields))
+        if created:
+            await self._add_chores(created, context)
         return created, skipped
 
     async def async_update_chore(
@@ -636,7 +583,7 @@ class ChoreManager:
         chore = old.updated(**changes)
         _validate(chore)
         self._data.chores[chore_id] = chore
-        if SCHEDULE_FIELDS & changes.keys():
+        if any(getattr(old, f) != getattr(chore, f) for f in SCHEDULE_FIELDS):
             self._data.states[chore_id] = self._rebuild_state(chore)
         if (old.tracks_usage, old.usage_entity) != (
             chore.tracks_usage,
@@ -709,12 +656,7 @@ class ChoreManager:
                 translation_domain=DOMAIN, translation_key="completed_in_future"
             )
         state = self._data.states[chore_id]
-        if state.archived:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="already_done",
-                translation_placeholders={"name": chore.name},
-            )
+        self._require_open(chore)
         if completed_by is None:
             completed_by = self.person_for_context(context)
         if chore.tracks_usage:
@@ -801,12 +743,7 @@ class ChoreManager:
     async def async_skip(self, chore_id: str, context: Context | None = None) -> None:
         """Move to the next occurrence without logging a completion."""
         chore = self.chore(chore_id)
-        if not chore.is_repeating:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="repeating_only",
-                translation_placeholders={"name": chore.name},
-            )
+        _require_repeating(chore)
         now = dt_util.utcnow()
         state = restart_cycle(
             chore, self._data.states[chore_id], now, self.tz, advance=True
@@ -844,12 +781,7 @@ class ChoreManager:
                 translation_domain=DOMAIN, translation_key="snooze_in_past"
             )
         state = self._data.states[chore_id]
-        if state.archived:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="already_done",
-                translation_placeholders={"name": chore.name},
-            )
+        self._require_open(chore)
         state.snoozed_until = until
         await self._save()
         self._refresh([chore_id])
@@ -863,12 +795,7 @@ class ChoreManager:
     async def async_reset(self, chore_id: str, context: Context | None = None) -> None:
         """Set last completed to now without logging a completion."""
         chore = self.chore(chore_id)
-        if not chore.is_repeating:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="repeating_only",
-                translation_placeholders={"name": chore.name},
-            )
+        _require_repeating(chore)
         now = dt_util.utcnow()
         state = self._data.states[chore_id]
         new = restart_cycle(chore, state, now, self.tz, advance=False)
@@ -929,12 +856,7 @@ class ChoreManager:
         """Make a chore due now, ahead of its time or usage limit (D-018)."""
         chore = self.chore(chore_id)
         state = self._data.states[chore_id]
-        if state.archived:
-            raise ServiceValidationError(
-                translation_domain=DOMAIN,
-                translation_key="already_done",
-                translation_placeholders={"name": chore.name},
-            )
+        self._require_open(chore)
         now = dt_util.utcnow()
         ev = self._evals[chore_id]
         if ev.status in ATTENTION_STATUSES or (
@@ -957,6 +879,7 @@ class ChoreManager:
         state.assignee = person
         await self._save()
         self._refresh([chore_id])
+        self._chores_changed()
         self._fire(
             EVENT_REASSIGNED,
             {
@@ -985,6 +908,15 @@ class ChoreManager:
             if state.attributes.get("user_id") == context.user_id:
                 return state.entity_id
         return None
+
+    def _require_open(self, chore: Chore) -> None:
+        """Raise a validation error for a one-off chore that is already done."""
+        if self._data.states[chore.id].archived:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="already_done",
+                translation_placeholders={"name": chore.name},
+            )
 
     def _rebuild_state(self, chore: Chore) -> ChoreState:
         """Recalculate the schedule after a schedule field changed."""
@@ -1026,7 +958,12 @@ class ChoreManager:
         state = self._data.states[chore.id]
         if not state.paused:
             return
-        new = state_after_resume(chore, state, state.paused_at or now, now, self.tz)
+        end = now
+        if self._data.household.paused and self._data.household.paused_at:
+            # The household pause takes over from here: its own resume adds
+            # the time since it began, so count only the time before it.
+            end = min(now, self._data.household.paused_at)
+        new = state_after_resume(chore, state, state.paused_at or end, end, self.tz)
         new.paused = False
         new.paused_at = None
         new.paused_until = None
@@ -1102,6 +1039,7 @@ class ChoreManager:
                 self.settings.thresholds,
                 self.tz,
                 household_paused=self._data.household.paused,
+                household_paused_at=self._data.household.paused_at,
             )
             self._evals[chore_id] = ev
             previous = state.last_status
@@ -1291,6 +1229,16 @@ def _reading(state: State | None) -> float | None:
     return value if value == value and abs(value) != float("inf") else None
 
 
+def _require_repeating(chore: Chore) -> None:
+    """Raise a validation error unless the chore repeats."""
+    if not chore.is_repeating:
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="repeating_only",
+            translation_placeholders={"name": chore.name},
+        )
+
+
 def _validate(chore: Chore) -> None:
     """Check a chore's settings are consistent."""
     if not chore.name.strip():
@@ -1349,9 +1297,12 @@ def next_assignee(
             return people[0]
         assert turn is not None
         return people[(people.index(turn) + 1) % len(people)]
+    oldest = datetime.min.replace(tzinfo=dt_util.UTC)
     last_done: dict[str, datetime] = {}
     for completion in completions:
         if completion.completed_by in people:
-            last_done[completion.completed_by] = completion.completed_at
-    oldest = datetime.min.replace(tzinfo=dt_util.UTC)
+            # Logged order is not time order: completions can be backdated.
+            last_done[completion.completed_by] = max(
+                completion.completed_at, last_done.get(completion.completed_by, oldest)
+            )
     return min(people, key=lambda p: (last_done.get(p, oldest), people.index(p)))

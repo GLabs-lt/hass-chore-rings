@@ -7,12 +7,10 @@ from homeassistant.components.binary_sensor import (
     BinarySensorEntity,
 )
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ChoreRingsConfigEntry
-from .coordinator import ChoreManager
-from .entity import ChoreEntity, remove_stale_entities, setup_chore_platform
+from .entity import ChoreEntity, setup_extra_chore_platform
 from .models import Status
 
 
@@ -22,15 +20,9 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up overdue binary sensors (none in minimal-entities mode)."""
-    manager = entry.runtime_data
-    if manager.settings.minimal_entities:
-        remove_stale_entities(hass, entry, "binary_sensor", set())
-        return
-
-    def factory(manager: ChoreManager, chore_id: str) -> list[Entity]:
-        return [ChoreOverdueSensor(manager, chore_id)]
-
-    setup_chore_platform(hass, entry, manager, async_add_entities, factory)
+    setup_extra_chore_platform(
+        hass, entry, async_add_entities, "binary_sensor", ChoreOverdueSensor
+    )
 
 
 class ChoreOverdueSensor(ChoreEntity, BinarySensorEntity):
@@ -43,4 +35,4 @@ class ChoreOverdueSensor(ChoreEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool:
         """Return True if the chore is overdue."""
-        return self.manager.evaluation(self.chore_id or "").status is Status.OVERDUE
+        return self.manager.evaluation(self.chore_id).status is Status.OVERDUE

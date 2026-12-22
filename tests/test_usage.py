@@ -413,6 +413,18 @@ async def test_remove_usage(
     assert manager.describe(filter_id)["usage"] is None
 
 
+async def test_remove_usage_from_usage_only_chore(
+    hass: HomeAssistant, filter_id: str, manager: ChoreManager
+) -> None:
+    before = manager.describe(filter_id)["next_due"]
+    await call(hass, "update_chore", chore_id=filter_id, usage_mode="usage_only")
+    await call(
+        hass, "update_chore", chore_id=filter_id, usage_entity=None, usage_limit=None
+    )
+    assert status(hass) == "on_track"
+    assert manager.describe(filter_id)["next_due"] == before
+
+
 async def test_switch_to_usage_only_and_back(
     hass: HomeAssistant, filter_id: str, manager: ChoreManager
 ) -> None:

@@ -67,11 +67,10 @@ class ChoresTodoList(ChoreRingsEntity, TodoListEntity):
             chore = self.manager.chore(chore_id)
             ev = self.manager.evaluation(chore_id)
             done = ev.status is Status.DONE
-            summary = f"{chore.emoji} {chore.name}" if chore.emoji else chore.name
             items.append(
                 TodoItem(
                     uid=chore_id,
-                    summary=summary,
+                    summary=chore.title,
                     status=(
                         TodoItemStatus.COMPLETED
                         if done

@@ -73,7 +73,6 @@ class ChoresCalendar(ChoreRingsEntity, CalendarEntity):
             location = None
             if chore.area_id and (area := areas.async_get_area(chore.area_id)):
                 location = area.name
-            summary = f"{chore.emoji} {chore.name}" if chore.emoji else chore.name
             for due in upcoming_dues(chore, manager.state(chore_id), ev, end, tz):
                 event_start: date | datetime
                 event_end: date | datetime
@@ -91,7 +90,7 @@ class ChoresCalendar(ChoreRingsEntity, CalendarEntity):
                     CalendarEvent(
                         start=event_start,
                         end=event_end,
-                        summary=summary,
+                        summary=chore.title,
                         description=chore.notes,
                         location=location,
                         uid=f"{chore_id}_{due.isoformat()}",

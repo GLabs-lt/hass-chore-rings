@@ -8,12 +8,10 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import ChoreRingsConfigEntry
-from .coordinator import ChoreManager
-from .entity import ChoreEntity, remove_stale_entities, setup_chore_platform
+from .entity import ChoreEntity, setup_extra_chore_platform
 
 
 async def async_setup_entry(
@@ -22,15 +20,9 @@ async def async_setup_entry(
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
     """Set up notification switches (none in minimal-entities mode)."""
-    manager = entry.runtime_data
-    if manager.settings.minimal_entities:
-        remove_stale_entities(hass, entry, "switch", set())
-        return
-
-    def factory(manager: ChoreManager, chore_id: str) -> list[Entity]:
-        return [ChoreNotificationsSwitch(manager, chore_id)]
-
-    setup_chore_platform(hass, entry, manager, async_add_entities, factory)
+    setup_extra_chore_platform(
+        hass, entry, async_add_entities, "switch", ChoreNotificationsSwitch
+    )
 
 
 class ChoreNotificationsSwitch(ChoreEntity, SwitchEntity):
@@ -43,10 +35,10 @@ class ChoreNotificationsSwitch(ChoreEntity, SwitchEntity):
     @property
     def is_on(self) -> bool:
         """Return True if notifications are on."""
-        return self.manager.chore(self.chore_id or "").notifications.enabled
+        return self.manager.chore(self.chore_id).notifications.enabled
 
     async def _set(self, enabled: bool) -> None:
-        chore = self.manager.chore(self.chore_id or "")
+        chore = self.manager.chore(self.chore_id)
         await self.manager.async_update_chore(
             chore.id,
             {"notifications": replace(chore.notifications, enabled=enabled)},

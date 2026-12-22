@@ -109,6 +109,13 @@ def test_least_recent_picks_longest_ago() -> None:
     assert next_assignee(chore, ANNA, [_done(ANNA, 0)]) == BEN
 
 
+def test_least_recent_ignores_the_order_of_logging() -> None:
+    chore = _chore(Rotation.LEAST_RECENT, [ANNA, BEN])
+    # Anna's completion of 30 days ago was only logged after the one of today.
+    history = [_done(BEN, 10), _done(ANNA, 0), _done(ANNA, 30)]
+    assert next_assignee(chore, ANNA, history) == BEN
+
+
 def test_no_rotation_keeps_current() -> None:
     chore = _chore(Rotation.NONE, [ANNA, BEN])
     assert next_assignee(chore, BEN, [_done(ANNA, 0)]) == BEN
@@ -356,3 +363,12 @@ async def test_import_packs_and_list(hass: HomeAssistant, entry) -> None:
         "Water the plants",
     ]
     assert response["skipped"] == ["Wash the car"]
+
+
+async def test_import_with_a_bad_chore_creates_none(
+    hass: HomeAssistant, entry, manager: ChoreManager
+) -> None:
+    good = {"name": "Water the plants", "due_after": 3, "due_unit": "day"}
+    with pytest.raises(ServiceValidationError):
+        await call(hass, "import_chores", chores=[good, {"name": "No interval"}])
+    assert manager.chore_ids == []

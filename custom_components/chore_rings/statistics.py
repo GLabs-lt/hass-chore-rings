@@ -185,8 +185,7 @@ class ChoreStatistics:
             mean=False,
         )
         for person, count in totals["people"].items():
-            state = self.hass.states.get(person)
-            who = state.name if state else person
+            who = self.manager.person_name(person)
             self._add(
                 chore_id,
                 person_stat(person),
