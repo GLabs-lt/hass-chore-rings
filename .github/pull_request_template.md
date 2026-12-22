@@ -6,5 +6,5 @@
 
 - [ ] `ruff check .` and `ruff format --check .` pass
 - [ ] `pytest` passes
-- [ ] Frontend builds (`npm run build` in `frontend-src/`), if cards changed
+- [ ] `npm run typecheck`, `npm test` and `npm run build` pass in `frontend-src/`, if cards changed
 - [ ] `strings.json` and `translations/en.json` updated, if user-facing text changed
