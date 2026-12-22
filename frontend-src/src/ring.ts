@@ -10,6 +10,7 @@
 import { LitElement, css, html, nothing, svg, type PropertyValues } from "lit";
 import { property, query, state } from "lit/decorators.js";
 
+import { haptic } from "./actions";
 import { defineElement } from "./define";
 import { MAX_PROGRESS } from "./logic";
 import type { AnimationMode, Status } from "./types";
@@ -150,8 +151,7 @@ export class ChoreRingsRing extends LitElement {
       this._completedByHold = true;
       this._hold?.cancel();
       this._hold = undefined;
-      this.dispatchEvent(new CustomEvent("haptic", { detail: "success", bubbles: true, composed: true }));
-      window.dispatchEvent(new CustomEvent("haptic", { detail: "success" }));
+      haptic("success");
       this.celebrate();
       this.dispatchEvent(new CustomEvent("ring-complete", { bubbles: true, composed: true }));
     };

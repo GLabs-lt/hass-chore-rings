@@ -9,22 +9,30 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  # A newer push to a pull request replaces its run; every push to main finishes.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   lint:
     name: Lint (ruff)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.14"
-      - run: pip install -r requirements_dev.txt
+      # Only ruff, at the version pinned there; Home Assistant isn't needed to lint.
+      - run: pip install "$(grep '^ruff==' requirements_dev.txt)"
       - run: ruff check .
       - run: ruff format --check .
 
   test:
     name: Tests (pytest)
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -35,9 +43,26 @@ jobs:
       - run: pip install -r requirements_test.txt
       - run: pytest -q
 
+  test-minimum:
+    # The oldest Home Assistant that hacs.json allows. Move the Python version
+    # and the package below together with "homeassistant" there.
+    name: Tests (oldest supported Home Assistant)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: .github/workflows/ci.yml
+      - run: pip install pytest-homeassistant-custom-component==0.13.305 # 2026.1.0
+      - run: pytest -q
+
   frontend:
     name: Frontend (typecheck + build)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend-src

@@ -9,7 +9,6 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import (
     HomeAssistant,
     ServiceCall,
@@ -23,7 +22,7 @@ from homeassistant.util import dt as dt_util
 import voluptuous as vol
 
 from .const import DOMAIN
-from .coordinator import ChoreManager
+from .coordinator import ChoreManager, loaded_manager
 from .models import (
     ChoreType,
     Notifications,
@@ -262,12 +261,11 @@ GET_HISTORY_SCHEMA = vol.Schema(
 
 
 def _manager(hass: HomeAssistant) -> ChoreManager:
-    entries = hass.config_entries.async_entries(DOMAIN)
-    if not entries or entries[0].state is not ConfigEntryState.LOADED:
+    if (manager := loaded_manager(hass)) is None:
         raise ServiceValidationError(
             translation_domain=DOMAIN, translation_key="not_loaded"
         )
-    return entries[0].runtime_data
+    return manager
 
 
 def _chore_id(hass: HomeAssistant, manager: ChoreManager, data: dict) -> str:

@@ -13,6 +13,7 @@ custom_components/chore_rings/   # the integration (what HACS installs)
   __init__.py                    # setup / unload, platforms
   config_flow.py                 # setup and options flow
   coordinator.py                 # chore manager: owns all state, timers, events
+  settings.py                    # household settings from the config entry
   models.py                      # Chore, ChoreState, Completion dataclasses
   scheduler.py                   # next-due maths, status and progress (pure)
   store.py                       # persistence + migrations
@@ -154,7 +155,8 @@ Layout of `frontend-src/src/`:
 - `define.ts`: defines the custom elements once Home Assistant's element registry is in place
 - `store.ts`: one shared `chore_rings/subscribe` subscription per connection
 - `ring.ts`: the ring element and its animations (stroke-dashoffset, colour, opacity)
-- `base.ts`: shared card behaviour (30 s clock paused off screen, Undo toast, dialog, ring tiles)
+- `styles.ts`: styles shared by the cards, panel and tile feature
+- `base.ts`: shared card behaviour (30 s clock paused off screen, Undo toast, dialog, ring tiles, list rows)
 - `cards/`: the cards; `dialog.ts`, `form.ts`: details, chore form
 - `editor.ts`: visual card editors on `<ha-form>`
 - `panel.ts`: the "Chores" sidebar panel (list or rings view, kept in `localStorage`); `tile-feature.ts`: the tile card feature
@@ -179,8 +181,9 @@ transparent background, and an `@2x` and `dark_` copy of each: icons at
 ## CI
 
 - **Validate** (`.github/workflows/validate.yml`): hassfest and HACS validation.
-- **CI** (`.github/workflows/ci.yml`): ruff lint and format check, pytest, and
-  frontend typecheck and build.
+- **CI** (`.github/workflows/ci.yml`): ruff lint and format check, pytest on
+  the pinned and on the oldest supported Home Assistant, and frontend
+  typecheck, unit tests and build.
 - **E2E** (`.github/workflows/e2e.yml`): a real Home Assistant driven by
   Playwright, on pull requests touching the integration, cards or e2e tests,
   and nightly. On failure it uploads the Playwright report, traces and the

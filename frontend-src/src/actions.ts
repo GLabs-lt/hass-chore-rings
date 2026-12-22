@@ -18,6 +18,11 @@ export function toast(node: HTMLElement, message: string, options: ToastOptions 
   );
 }
 
+/** A short vibration in Home Assistant's apps, which listen for this on window. */
+export function haptic(kind: "success" | "light"): void {
+  window.dispatchEvent(new CustomEvent("haptic", { detail: kind }));
+}
+
 export async function callChore(
   node: HTMLElement,
   hass: HomeAssistant,

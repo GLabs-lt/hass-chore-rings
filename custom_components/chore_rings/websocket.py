@@ -5,13 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components import websocket_api
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 import voluptuous as vol
 
 from .const import DOMAIN, SIGNAL_UPDATED
-from .coordinator import ChoreManager
+from .coordinator import ChoreManager, loaded_manager
 
 
 @callback
@@ -20,13 +19,6 @@ def async_setup_websocket(hass: HomeAssistant) -> None:
     websocket_api.async_register_command(hass, ws_list)
     websocket_api.async_register_command(hass, ws_subscribe)
     websocket_api.async_register_command(hass, ws_history)
-
-
-def _manager(hass: HomeAssistant) -> ChoreManager | None:
-    entries = hass.config_entries.async_entries(DOMAIN)
-    if not entries or entries[0].state is not ConfigEntryState.LOADED:
-        return None
-    return entries[0].runtime_data
 
 
 def snapshot(manager: ChoreManager) -> dict[str, Any]:
@@ -38,7 +30,7 @@ def snapshot(manager: ChoreManager) -> dict[str, Any]:
         people.append(
             {
                 "person": person,
-                "name": state.name if state else person,
+                "name": manager.person_name(person),
                 "picture": state.attributes.get("entity_picture") if state else None,
                 "assigned": summary["assigned"],
                 "due": len(summary["due"]),
@@ -68,7 +60,7 @@ def ws_list(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict
 ) -> None:
     """Return all chores."""
-    if (manager := _manager(hass)) is None:
+    if (manager := loaded_manager(hass)) is None:
         connection.send_error(msg["id"], "not_loaded", "Chore Rings is not set up")
         return
     connection.send_result(msg["id"], snapshot(manager))
@@ -84,7 +76,7 @@ def ws_subscribe(
     The subscription follows whichever chore manager is current, so it keeps
     working when the config entry reloads (after changing its options).
     """
-    if (manager := _manager(hass)) is None:
+    if (manager := loaded_manager(hass)) is None:
         connection.send_error(msg["id"], "not_loaded", "Chore Rings is not set up")
         return
 
@@ -117,7 +109,7 @@ def ws_history(
 
     Household-wide items carry the chore's name and emoji, for the history card.
     """
-    if (manager := _manager(hass)) is None:
+    if (manager := loaded_manager(hass)) is None:
         connection.send_error(msg["id"], "not_loaded", "Chore Rings is not set up")
         return
     chore_id = msg.get("chore_id")

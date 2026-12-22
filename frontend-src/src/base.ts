@@ -7,14 +7,15 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { property, query, state } from "lit/decorators.js";
 
-import { callChore, complete, toast, undo } from "./actions";
+import { complete, toast, undo } from "./actions";
 import "./dialog";
 import type { ChoreRingsDialog, DialogMode } from "./dialog";
 import { doneMessage, dueText, liveProgress, liveStatus, overdueBadge } from "./logic";
-import { t } from "./localize";
+import { t, uiLanguage } from "./localize";
 import { resolveAnimations } from "./ring";
 import "./ring";
 import { subscribeChores } from "./store";
+import { ringColors } from "./styles";
 import type { AnimationMode, CardConfig, Chore, HomeAssistant, Snapshot } from "./types";
 
 const TICK_MS = 30_000;
@@ -42,7 +43,7 @@ export abstract class ChoreCardBase extends LitElement {
   }
 
   protected get uiLang(): string {
-    return this.hass?.locale?.language ?? this.hass?.language ?? "en";
+    return uiLanguage(this.hass);
   }
 
   protected l(key: string): string {
@@ -141,8 +142,14 @@ export abstract class ChoreCardBase extends LitElement {
     await this.dialog?.open(mode);
   }
 
-  protected snoozeDefault(chore: Chore): Promise<boolean> {
-    return callChore(this, this.hass!, "snooze", { chore_id: chore.chore_id });
+  /** Open a chore's details from its row; the ring in it handles its own presses. */
+  private _rowClick(ev: Event, chore: Chore): void {
+    if ((ev.target as HTMLElement).closest("chore-rings-ring")) return;
+    void this.openDialog("details", chore.chore_id);
+  }
+
+  protected areaName(area: string | null): string {
+    return area ? (this.hass?.areas?.[area]?.name ?? area) : this.l("info.no_area");
   }
 
   // --- rendering helpers -----------------------------------------------
@@ -196,6 +203,29 @@ export abstract class ChoreCardBase extends LitElement {
     </div>`;
   }
 
+  /** One row of a list: a small ring, the name and a line under it; tap opens details. */
+  protected renderRow(chore: Chore, size: number, index: number, sub: unknown, end: unknown = nothing) {
+    return html`<div class="row" @click=${(ev: Event) => this._rowClick(ev, chore)}>
+      ${this.renderRing(chore, size, index)}
+      <div class="text">
+        <div class="name-line">${chore.name}</div>
+        <div class="sub">${sub}</div>
+      </div>
+      ${end}
+    </div>`;
+  }
+
+  /** The card's title and "add chore" button, when either is on. */
+  protected renderHeader() {
+    if (!this.config.title && !this.config.show_add) return nothing;
+    return html`<div class="card-header">
+      <span>${this.config.title ?? ""}</span>
+      ${this.config.show_add
+        ? html`<button class="add" aria-label=${this.l("action.create")} @click=${() => this.openDialog("create")}>+</button>`
+        : nothing}
+    </div>`;
+  }
+
   protected renderDialog() {
     return html`<chore-rings-dialog
       .hass=${this.hass}
@@ -227,14 +257,7 @@ export abstract class ChoreCardBase extends LitElement {
     return null;
   }
 
-  static baseStyles = css`
-    :host {
-      --chore-rings-on-track: var(--success-color, #43a047);
-      --chore-rings-due-soon: var(--warning-color, #ffa600);
-      --chore-rings-due: var(--accent-color, #ff9800);
-      --chore-rings-overdue: var(--error-color, #db4437);
-      --chore-rings-idle: var(--disabled-text-color, #9e9e9e);
-    }
+  static baseStyles = [ringColors, css`
     ha-card {
       overflow: visible;
     }
@@ -306,5 +329,5 @@ export abstract class ChoreCardBase extends LitElement {
       gap: 4px;
       min-width: 0;
     }
-  `;
+  `];
 }

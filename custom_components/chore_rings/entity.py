@@ -70,7 +70,9 @@ class ChoreRingsEntity(Entity):
 class ChoreEntity(ChoreRingsEntity):
     """An entity for one chore, named "<chore> <thing>"."""
 
+    chore_id: str
     key: str
+    platform_domain: str
 
     def __init__(self, manager: ChoreManager, chore_id: str) -> None:
         """Create the entity and suggest `<platform>.<chore>_<key>` as its id."""
@@ -81,17 +83,15 @@ class ChoreEntity(ChoreRingsEntity):
         self._attr_translation_placeholders = {"chore": chore.name}
         self.entity_id = f"{self.platform_domain}.{slugify(chore.name)}_{self.key}"
 
-    platform_domain: str
-
     @property
     def available(self) -> bool:
         """Return False once the chore is gone."""
-        return self.manager.has_chore(self.chore_id or "")
+        return self.manager.has_chore(self.chore_id)
 
     @property
     def name(self) -> str | UndefinedType | None:
         """Return "<chore> <thing>", following renames of the chore."""
-        if self.chore_id and self.manager.has_chore(self.chore_id):
+        if self.available:
             chore_name = self.manager.chore(self.chore_id).name
             if self._attr_translation_placeholders.get("chore") != chore_name:
                 self._attr_translation_placeholders = {"chore": chore_name}
@@ -120,6 +120,25 @@ def setup_chore_platform(
         async_add_entities(factory(manager, chore_id))
 
     entry.async_on_unload(async_dispatcher_connect(hass, SIGNAL_CHORE_ADDED, add))
+
+
+def setup_extra_chore_platform(
+    hass: HomeAssistant,
+    entry: ConfigEntry,
+    async_add_entities: AddConfigEntryEntitiesCallback,
+    domain: str,
+    *entity_types: Callable[[ChoreManager, str], Entity],
+) -> None:
+    """Add these entities for every chore, or none in minimal-entities mode."""
+    manager: ChoreManager = entry.runtime_data
+    if manager.settings.minimal_entities:
+        remove_stale_entities(hass, entry, domain, set())
+        return
+
+    def factory(manager: ChoreManager, chore_id: str) -> list[Entity]:
+        return [entity_type(manager, chore_id) for entity_type in entity_types]
+
+    setup_chore_platform(hass, entry, manager, async_add_entities, factory)
 
 
 def remove_stale_entities(

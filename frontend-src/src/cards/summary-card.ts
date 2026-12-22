@@ -9,6 +9,7 @@ import { state } from "lit/decorators.js";
 import { ChoreCardBase } from "../base";
 import { defineElement } from "../define";
 import { bucket, sortChores, dueText } from "../logic";
+import { rowStyles } from "../styles";
 import type { CardConfig, Chore, Status } from "../types";
 
 type Bucket = "overdue" | "due_today" | "due_soon";
@@ -76,28 +77,16 @@ export class ChoreRingsSummaryCard extends ChoreCardBase {
       ${snapshot.household_paused ? html`<div class="banner">${this.l("info.vacation")}</div>` : nothing}
       ${open
         ? html`<div class="list">
-            ${lists[open].map(
-              (chore, index) => html`<div class="row" @click=${(ev: Event) => this._details(ev, chore)}>
-                ${this.renderRing(chore, 36, index)}
-                <div class="text">
-                  <div class="name-line">${chore.name}</div>
-                  <div class="sub">${dueText(chore, this.now, this.uiLang)}</div>
-                </div>
-              </div>`,
-            )}
+            ${lists[open].map((chore, index) => this.renderRow(chore, 36, index, dueText(chore, this.now, this.uiLang)))}
           </div>`
         : nothing}
       ${this.renderDialog()}
     </ha-card>`;
   }
 
-  private _details(ev: Event, chore: Chore): void {
-    if ((ev.target as HTMLElement).closest("chore-rings-ring")) return;
-    this.openDialog("details", chore.chore_id);
-  }
-
   static styles = [
     ChoreCardBase.baseStyles,
+    rowStyles,
     css`
       .top {
         display: flex;
@@ -162,25 +151,6 @@ export class ChoreRingsSummaryCard extends ChoreCardBase {
       .list {
         padding: 0 0 12px;
         border-top: 1px solid var(--divider-color, #e0e0e0);
-      }
-      .row {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 6px 16px;
-        cursor: pointer;
-      }
-      .text {
-        min-width: 0;
-        flex: 1;
-      }
-      .name-line {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .sub {
-        text-align: left;
       }
       @media (prefers-reduced-motion: reduce) {
         .chip {

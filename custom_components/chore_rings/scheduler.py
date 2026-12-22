@@ -237,12 +237,14 @@ def state_after_resume(
     Pausing freezes the timer: last-completion and one-off interval chores
     shift by the paused time; fixed-interval chores keep their cadence and
     jump to the next occurrence if theirs passed; End date deadlines stay.
+    A cycle that began during the pause (completed or created meanwhile) only
+    waited since then, so it starts at `now`.
     """
     new = state.copy()
     if state.archived:
         return new
     fixed = chore.repeats and chore.repeat_from is RepeatFrom.FIXED_INTERVAL
-    shift = max(now - paused_from, timedelta(0))
+    shift = max(now - max(paused_from, state.cycle_start), timedelta(0))
     if (marked := state.marked_due_at) is not None:
         # Made due while paused: due from now, so the grace period starts now.
         if marked >= paused_from:
@@ -326,8 +328,12 @@ def evaluate(
     tz: tzinfo,
     *,
     household_paused: bool = False,
+    household_paused_at: datetime | None = None,
 ) -> Evaluation:
-    """Work out a chore's status and progress at `now`."""
+    """Work out a chore's status and progress at `now`.
+
+    Progress stands still from whichever pause began first.
+    """
     now = now.astimezone(UTC)
     start = state.cycle_start.astimezone(UTC)
     snoozed_until = state.snoozed_until.astimezone(UTC) if state.snoozed_until else None
@@ -365,7 +371,12 @@ def evaluate(
     if state.archived:
         return result(Status.DONE, 100.0, None)
     if not chore.active or state.paused or household_paused:
-        frozen_at = state.paused_at or now
+        frozen_at = (
+            _earliest(
+                state.paused_at, household_paused_at if household_paused else None
+            )
+            or now
+        )
         return result(Status.PAUSED, progress_at(frozen_at), state.paused_until)
     boundary = season_boundary(chore, now, tz)
     if chore.season is not None and not chore.season.contains(now.astimezone(tz).month):

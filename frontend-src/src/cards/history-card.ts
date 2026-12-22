@@ -49,12 +49,16 @@ export class ChoreRingsHistoryCard extends ChoreCardBase {
     const message: Record<string, unknown> = { type: "chore_rings/history", limit: this.config.limit ?? 20 };
     if (this.config.chore_id) message.chore_id = this.config.chore_id;
     if (this.config.person_entity) message.person = this.config.person_entity;
+    const key = this._key;
+    let items: Completion[] = [];
     try {
       const result = await this.hass!.callWS<{ completions: Completion[] }>(message);
-      this._items = result.completions;
+      items = result.completions;
     } catch {
-      this._items = [];
+      // Shown as no history.
     }
+    // A newer request may have started meanwhile; its answer is the right one.
+    if (this._key === key) this._items = items;
   }
 
   private _day(key: string): string {

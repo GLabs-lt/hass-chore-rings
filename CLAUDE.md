@@ -25,7 +25,7 @@ notifications and bundled Lovelace cards. Distributed through HACS.
 pip install -r requirements_dev.txt     # Python 3.14
 ruff check . && ruff format --check .   # lint
 pytest                                  # tests
-cd frontend-src && npm ci && npm run typecheck && npm run build   # cards
+cd frontend-src && npm ci && npm run typecheck && npm test && npm run build   # cards
 ```
 
 Run lint and tests before every commit. CI also runs hassfest and HACS validation.

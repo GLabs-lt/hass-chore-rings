@@ -18,7 +18,7 @@ Thanks for helping. Issues and pull requests are welcome.
 ```bash
 ruff check . && ruff format --check .
 pytest
-cd frontend-src && npm run typecheck && npm run build   # if you touched cards
+cd frontend-src && npm run typecheck && npm test && npm run build   # if you touched cards
 ```
 
 CI runs the same checks plus hassfest, HACS validation and the end-to-end

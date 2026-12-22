@@ -478,11 +478,8 @@ class Notifier:
 
     def assignee_name(self, chore: Chore) -> str:
         """Return the friendly names of who is responsible now."""
-        names = []
-        for person in self.manager.responsible(chore.id):
-            state = self.hass.states.get(person)
-            names.append(state.name if state else person)
-        return ", ".join(names)
+        people = self.manager.responsible(chore.id)
+        return ", ".join(self.manager.person_name(p) for p in people)
 
     def _placeholders(self, chore: Chore) -> dict[str, Any]:
         ev = self.manager.evaluation(chore.id)
@@ -531,9 +528,6 @@ class Notifier:
             key = ("overdue_today", "overdue_one")[values["days"]]
         return self.text(key, **values)
 
-    def _title(self, chore: Chore) -> str:
-        return f"{chore.emoji} {chore.name}" if chore.emoji else chore.name
-
     def _actions(self, chore: Chore) -> list[dict[str, str]]:
         actions = [
             {"action": f"{ACTION_PREFIX}_DONE_{chore.id}", "title": self.text("done")},
@@ -560,7 +554,7 @@ class Notifier:
     ) -> None:
         chore = self.manager.chore(chore_id)
         message = self.message(trigger, chore)
-        title = self._title(chore)
+        title = chore.title
         data: dict[str, Any] = {"tag": chore.id, "group": DOMAIN}
         if trigger is not Trigger.WINDOW_OPEN:
             data["actions"] = self._actions(chore)
@@ -574,7 +568,7 @@ class Notifier:
         self, trigger: Trigger, chore_ids: list[str], resolved: Resolved
     ) -> None:
         chores = [self.manager.chore(cid) for cid in chore_ids]
-        names = ", ".join(self._title(c) for c in chores)
+        names = ", ".join(c.title for c in chores)
         message = self.text(f"group_{trigger.value}", count=len(chores), names=names)
         data = {"tag": GROUP_TAG, "group": DOMAIN}
         await self._deliver(
@@ -619,18 +613,26 @@ class Notifier:
     async def _call(self, domain: str, service: str, data: dict[str, Any]) -> None:
         try:
             await self.hass.services.async_call(domain, service, data, blocking=True)
-        except (HomeAssistantError, ValueError) as err:
+        except HomeAssistantError as err:
             _LOGGER.warning("Sending %s.%s failed: %s", domain, service, err)
+        except Exception:
+            # Notify services are other integrations' code and can raise
+            # anything; one failing must not stop the rest or the completion.
+            _LOGGER.exception("Sending %s.%s failed", domain, service)
 
     # ------------------------------------------------------------------
     # Target resolution
 
-    def resolve(self, targets: Iterable[str]) -> Resolved:
-        """Turn persons, notify entities and notify services into deliveries."""
+    def resolve(self, targets: Iterable[str], *, away_too: bool = False) -> Resolved:
+        """Turn persons, notify entities and notify services into deliveries.
+
+        `away_too` includes people who are out even when only those at home
+        are notified, for clearing what reached them before they left.
+        """
         out = Resolved()
         for target in targets:
             if target.startswith("person."):
-                if self.settings.home_only:
+                if self.settings.home_only and not away_too:
                     state = self.hass.states.get(target)
                     if state is None or state.state != STATE_HOME:
                         continue
@@ -682,10 +684,10 @@ class Notifier:
             )
 
     def _watched_persons(self) -> list[str]:
-        targets = set(self.settings.default_targets)
+        targets = {*self.settings.default_targets, *self.manager.people()}
         for chore_id in self.manager.chore_ids:
-            chore = self.manager.chore(chore_id)
-            targets |= set(chore.notifications.targets) | set(chore.assignees)
+            settings = self.manager.chore(chore_id).notifications
+            targets.update(settings.targets, settings.escalation_targets)
         return sorted(t for t in targets if t.startswith("person."))
 
     @callback
@@ -709,7 +711,7 @@ class Notifier:
         targets = self.targets_for(chore, everyone=True) + self.targets_for(
             chore, settings.escalation_targets, everyone=True
         )
-        resolved = self.resolve(targets)
+        resolved = self.resolve(targets, away_too=True)
         for service in sorted(resolved.mobile):
             await self._call(
                 "notify",
@@ -722,14 +724,12 @@ class Notifier:
                 for t in self.targets_for(chore, everyone=True)
                 if t != completion.completed_by
             ]
-            who = completion.completed_by
-            if (state := self.hass.states.get(who)) is not None:
-                who = state.attributes.get("friendly_name", who)
+            who = self.manager.person_name(completion.completed_by)
             others_resolved = self.resolve(others)
             if others_resolved:
                 await self._deliver(
                     others_resolved,
-                    self._title(chore),
+                    chore.title,
                     self.text("completed", person=who, name=chore.name),
                     {"tag": f"{chore.id}_done", "group": DOMAIN},
                     notification_id=f"{chore.id}_done",
@@ -790,9 +790,7 @@ class Notifier:
         today = [c for c in counts["due_today"] if c not in overdue]
         if not overdue and not today:
             return None
-        names = ", ".join(
-            self._title(self.manager.chore(cid)) for cid in [*overdue, *today]
-        )
+        names = ", ".join(self.manager.chore(cid).title for cid in [*overdue, *today])
         return self.text(
             "digest", overdue=len(overdue), due_today=len(today), names=names
         )
@@ -860,9 +858,11 @@ class Notifier:
                 total += 1
                 if completion.was_overdue_by > 0:
                     late += 1
-                who = completion.completed_by or self.text("someone")
-                if (state := self.hass.states.get(who)) is not None:
-                    who = state.attributes.get("friendly_name", who)
+                who = (
+                    self.manager.person_name(completion.completed_by)
+                    if completion.completed_by
+                    else self.text("someone")
+                )
                 per_person[who] = per_person.get(who, 0) + 1
         people = ", ".join(
             f"{who} {count}"

@@ -94,22 +94,24 @@ class ChoreStatusSensor(ChoreSensor):
     key = "status"
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = [status.value for status in Status]  # noqa: RUF012
-    _unrecorded_attributes = frozenset({"progress", "days_until_due"})
+    _unrecorded_attributes = frozenset(
+        {"progress", "days_until_due", "usage", "usage_progress"}
+    )
 
     @property
     def native_value(self) -> str:
         """Return the status."""
-        return self.manager.evaluation(self.chore_id or "").status.value
+        return self.manager.evaluation(self.chore_id).status.value
 
     @property
     def icon(self) -> str | None:
         """Return the chore's icon."""
-        return self.manager.chore(self.chore_id or "").icon
+        return self.manager.chore(self.chore_id).icon
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         """Return the chore's derived state."""
-        info = self.manager.describe(self.chore_id or "")
+        info = self.manager.describe(self.chore_id)
         return {
             "chore_id": info["chore_id"],
             "progress": info["progress"],
@@ -143,7 +145,7 @@ class ChoreProgressSensor(ChoreSensor):
     @property
     def native_value(self) -> float:
         """Return the progress."""
-        return self.manager.evaluation(self.chore_id or "").progress
+        return self.manager.evaluation(self.chore_id).progress
 
 
 class ChoreNextDueSensor(ChoreSensor):
@@ -155,7 +157,7 @@ class ChoreNextDueSensor(ChoreSensor):
     @property
     def native_value(self) -> datetime | None:
         """Return the due date, or None once a one-off chore is done."""
-        ev = self.manager.evaluation(self.chore_id or "")
+        ev = self.manager.evaluation(self.chore_id)
         if ev.status is Status.DONE:
             return None
         return ev.due
@@ -163,6 +165,8 @@ class ChoreNextDueSensor(ChoreSensor):
 
 class HouseholdSensor(ChoreRingsEntity, SensorEntity):
     """Household-wide counts and the household score."""
+
+    _unrecorded_attributes = frozenset({"chores"})
 
     def __init__(self, manager: ChoreManager, key: str) -> None:
         """Create the sensor for one household value."""

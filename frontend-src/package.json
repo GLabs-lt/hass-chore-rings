@@ -8,13 +8,14 @@
   "scripts": {
     "build": "esbuild src/chore-rings-cards.ts --bundle --format=esm --minify --target=es2022 --outfile=../custom_components/chore_rings/frontend/chore-rings-cards.js",
     "watch": "esbuild src/chore-rings-cards.ts --bundle --format=esm --target=es2022 --outfile=../custom_components/chore_rings/frontend/chore-rings-cards.js --watch",
-    "typecheck": "tsc --noEmit",
-    "test": "esbuild test/logic.test.ts --bundle --platform=node --format=esm --outfile=dist/logic.test.mjs && node --test dist/logic.test.mjs"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "test": "esbuild test/*.test.ts --bundle --platform=node --format=esm --outdir=dist --out-extension:.js=.mjs && node --test dist/*.test.mjs"
   },
   "dependencies": {
     "lit": "^3.3.3"
   },
   "devDependencies": {
+    "@types/node": "^22.20.8",
     "esbuild": "^0.28.2",
     "typescript": "^7.1.2"
   }

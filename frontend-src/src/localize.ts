@@ -1,5 +1,7 @@
 /** Card UI text. English is the source; add languages as extra tables. */
 
+import type { HomeAssistant } from "./types";
+
 const en = {
   status: {
     scheduled: "Scheduled",
@@ -196,4 +198,9 @@ export function t(language: string | undefined, path: string): string {
     );
   const value = lookup(table) ?? lookup(en);
   return typeof value === "string" ? value : path;
+}
+
+/** The language to show card text in: the user's, or English before `hass` is set. */
+export function uiLanguage(hass: HomeAssistant | undefined): string {
+  return hass?.locale?.language ?? hass?.language ?? "en";
 }

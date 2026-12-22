@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { getChores, getState } from "../support/ha";
+import { callService, getChores, getState } from "../support/ha";
 import { localInput, openPanel } from "../support/ui";
 
 async function chore(name: string) {
@@ -86,4 +86,25 @@ test("adds an overdue, important chore through More options", async ({ page }) =
   expect(await chore("Take out the trash")).toMatchObject({ emoji: "🗑️", status: "overdue", priority: "high" });
   await expect.poll(async () => (await getState("binary_sensor.take_out_the_trash_overdue"))?.state).toBe("on");
   await expect(page.getByRole("button", { name: "Take out the trash: Overdue" })).toBeVisible();
+});
+
+test("keeps what is typed in the edit form when another chore changes", async ({ page }) => {
+  await openPanel(page);
+  await page.getByText("Renew the passport").click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Edit" }).click();
+  const name = dialog.getByRole("textbox", { name: "Chore" });
+  await name.fill("Renew both passports");
+
+  // The new name of the other chore showing up behind the dialog means the
+  // page has the update.
+  const other = await chore("Water the plants");
+  await callService("chore_rings", "update_chore", { chore_id: other.chore_id, name: "Water all the plants" });
+  await expect(page.getByText("Water all the plants")).toBeAttached();
+  await expect(name).toHaveValue("Renew both passports");
+  await callService("chore_rings", "update_chore", { chore_id: other.chore_id, name: "Water the plants" });
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await dialog.getByRole("button", { name: "Close" }).click();
+  await expect(dialog).toBeHidden();
 });

@@ -1,11 +1,8 @@
-[project]
-name = "hass-chore-rings"
-version = "0.5.0"
-description = "Chore Rings: household chores as progress rings in Home Assistant"
-requires-python = ">=3.13"
-license = "MIT"
+# Tool settings only: the integration is installed by HACS, not as a package.
+# Its version is in custom_components/chore_rings/manifest.json.
 
 [tool.ruff]
+# The oldest supported Home Assistant (hacs.json) runs on Python 3.13.
 target-version = "py313"
 line-length = 88
 

@@ -82,9 +82,10 @@ async def test_create_makes_entities(hass: HomeAssistant, plants: str) -> None:
     # The entity is named "Chores"; Home Assistant puts the device name in front.
     todo = er.async_get(hass).async_get("todo.chore_rings")
     assert todo.original_name == "Chores"
-    assert (
-        hass.states.get("todo.chore_rings").attributes["friendly_name"]
-        == "Chore Rings Chores"
+    # Older versions leave the device name out.
+    assert hass.states.get("todo.chore_rings").attributes["friendly_name"] in (
+        "Chore Rings Chores",
+        "Chores",
     )
 
 
@@ -343,6 +344,60 @@ async def test_resume_all(hass: HomeAssistant, plants: str) -> None:
     await call(hass, "pause_all")
     await call(hass, "resume_all")
     assert hass.states.get("sensor.water_plants_status").state == "on_track"
+
+
+async def test_pause_all_freezes_the_ring(
+    hass: HomeAssistant,
+    plants: str,
+    manager: ChoreManager,
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    await tick(hass, freezer, timedelta(days=2))
+    await call(hass, "pause_all")
+    await tick(hass, freezer, timedelta(days=5))
+    manager.async_refresh_all()
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.water_plants_progress").state == "20.0"
+
+
+@pytest.mark.parametrize("scope", ["chore", "household"])
+async def test_completed_while_paused_starts_at_resume(
+    hass: HomeAssistant, plants: str, freezer: FrozenDateTimeFactory, scope: str
+) -> None:
+    target = {"chore_id": plants} if scope == "chore" else {}
+    suffix = "" if scope == "chore" else "_all"
+    await call(hass, f"pause{suffix}", **target)
+    await tick(hass, freezer, timedelta(days=4))
+    await call(hass, "complete", chore_id=plants)
+    await tick(hass, freezer, timedelta(days=2))
+    await call(hass, f"resume{suffix}", **target)
+    state = hass.states.get("sensor.water_plants_status")
+    assert state.state == "on_track"
+    # Resumed on 7 December: the full 10 days from there.
+    assert state.attributes["next_due"] == "2026-12-17T07:00:00+00:00"
+
+
+async def test_overlapping_pauses_count_once(
+    hass: HomeAssistant, plants: str, freezer: FrozenDateTimeFactory
+) -> None:
+    await call(hass, "pause", chore_id=plants)
+    await tick(hass, freezer, timedelta(days=2))
+    await call(hass, "pause_all")
+    await tick(hass, freezer, timedelta(days=2))
+    await call(hass, "resume", chore_id=plants)
+    await tick(hass, freezer, timedelta(days=2))
+    await call(hass, "resume_all")
+    # Frozen for 6 days in all, not 4 + 4.
+    state = hass.states.get("sensor.water_plants_status")
+    assert state.attributes["next_due"] == "2026-12-17T07:00:00+00:00"
+
+
+async def test_update_with_same_schedule_keeps_snooze(
+    hass: HomeAssistant, plants: str
+) -> None:
+    await call(hass, "snooze", chore_id=plants, duration={"days": 12})
+    await call(hass, "update_chore", chore_id=plants, notes="Rain water", due_after=10)
+    assert hass.states.get("sensor.water_plants_status").state == "snoozed"
 
 
 async def test_reset(

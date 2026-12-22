@@ -7,7 +7,8 @@ import { css, html, nothing } from "lit";
 
 import { ChoreCardBase } from "../base";
 import { defineElement } from "../define";
-import { filterChores, liveStatus, dueText } from "../logic";
+import { filterChores, whenText } from "../logic";
+import { rowStyles } from "../styles";
 import type { CardConfig, Chore, Person } from "../types";
 
 @defineElement("chore-rings-person-card")
@@ -70,28 +71,14 @@ export class ChoreRingsPersonCard extends ChoreCardBase {
   }
 
   private _row(chore: Chore, size: number, index: number) {
-    const status = liveStatus(chore, this.now);
-    return html`<div class="row" @click=${(ev: Event) => this._open(ev, chore)}>
-      ${this.renderRing(chore, size, index)}
-      <div class="text">
-        <div class="name-line">${chore.name}</div>
-        <div class="sub">
-          ${status === "paused" || status === "snoozed" || status === "out_of_season" || status === "scheduled"
-            ? this.l(`status.${status}`)
-            : dueText(chore, this.now, this.uiLang)}
-          ${chore.assignee === null && chore.assignees.length > 1 ? html` · ${this.l("person.shared")}` : nothing}
-        </div>
-      </div>
-    </div>`;
-  }
-
-  private _open(ev: Event, chore: Chore): void {
-    if ((ev.target as HTMLElement).closest("chore-rings-ring")) return;
-    this.openDialog("details", chore.chore_id);
+    const shared = chore.assignee === null && chore.assignees.length > 1;
+    const sub = html`${whenText(chore, this.now, this.uiLang)}${shared ? html` · ${this.l("person.shared")}` : nothing}`;
+    return this.renderRow(chore, size, index, sub);
   }
 
   static styles = [
     ChoreCardBase.baseStyles,
+    rowStyles,
     css`
       .head {
         display: flex;
@@ -135,25 +122,8 @@ export class ChoreRingsPersonCard extends ChoreCardBase {
       .list {
         padding: 0 0 12px;
       }
-      .row {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 6px 16px;
-        cursor: pointer;
-      }
-      .text {
-        min-width: 0;
-        flex: 1;
-      }
       .name-line {
         font-size: 15px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .sub {
-        text-align: left;
       }
     `,
   ];

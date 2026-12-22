@@ -68,6 +68,29 @@ async def chore(hass: HomeAssistant, name: str = "Bins", **notifications) -> str
     return created["chore_id"]
 
 
+def anna_phone(hass: HomeAssistant) -> None:
+    """Register the phone that person.anna's device tracker belongs to."""
+    device = dr.async_get(hass).async_get_or_create(
+        config_entry_id=MockConfigEntry(domain="mobile_app").add_to_hass(hass)
+        or hass.config_entries.async_entries("mobile_app")[0].entry_id,
+        identifiers={("mobile_app", "anna")},
+        name="Anna phone",
+    )
+    er.async_get(hass).async_get_or_create(
+        "device_tracker",
+        "mobile_app",
+        "anna",
+        suggested_object_id="anna_phone",
+        device_id=device.id,
+    )
+
+
+def anna_is(hass: HomeAssistant, state: str) -> None:
+    hass.states.async_set(
+        "person.anna", state, {"device_trackers": ["device_tracker.anna_phone"]}
+    )
+
+
 def messages(calls: list[ServiceCall]) -> list[str]:
     return [c.data["message"] for c in calls]
 
@@ -252,22 +275,8 @@ async def test_home_only_waits_for_arrival(
     hass: HomeAssistant, entry, freezer, phone
 ) -> None:
     freezer.move_to(NOON)
-    device = dr.async_get(hass).async_get_or_create(
-        config_entry_id=MockConfigEntry(domain="mobile_app").add_to_hass(hass)
-        or hass.config_entries.async_entries("mobile_app")[0].entry_id,
-        identifiers={("mobile_app", "anna")},
-        name="Anna phone",
-    )
-    er.async_get(hass).async_get_or_create(
-        "device_tracker",
-        "mobile_app",
-        "anna",
-        suggested_object_id="anna_phone",
-        device_id=device.id,
-    )
-    hass.states.async_set(
-        "person.anna", "not_home", {"device_trackers": ["device_tracker.anna_phone"]}
-    )
+    anna_phone(hass)
+    anna_is(hass, "not_home")
     await create(
         hass,
         name="Bins",
@@ -279,11 +288,104 @@ async def test_home_only_waits_for_arrival(
     # person.anna became a target after setup and is watched straight away.
     await tick(hass, freezer, timedelta(hours=1, seconds=5))
     assert phone == []
-    hass.states.async_set(
-        "person.anna", "home", {"device_trackers": ["device_tracker.anna_phone"]}
-    )
+    anna_is(hass, "home")
     await hass.async_block_till_done()
     assert messages(phone) == ["Time to: Bins"]
+
+
+HOME_ONLY = {
+    CONF_QUIET_START: "00:00:00",
+    CONF_QUIET_END: "00:00:00",
+    CONF_HOME_ONLY: True,
+}
+
+
+@pytest.mark.parametrize("entry_options", [HOME_ONLY])
+async def test_home_only_escalation_waits_for_arrival(
+    hass: HomeAssistant, entry, freezer, phone
+) -> None:
+    freezer.move_to(NOON)
+    async_mock_service(hass, "notify", "family")
+    anna_phone(hass)
+    anna_is(hass, "not_home")
+    await chore(
+        hass,
+        targets=["notify.family"],
+        due=False,
+        escalate_after=1,
+        escalation_targets=["person.anna"],
+    )
+    await tick(hass, freezer, timedelta(hours=2, minutes=31))
+    await tick(hass, freezer, timedelta(seconds=5))
+    assert phone == []
+    anna_is(hass, "home")
+    await hass.async_block_till_done()
+    assert len(phone) == 1
+
+
+@pytest.mark.parametrize("entry_options", [HOME_ONLY])
+async def test_home_only_waits_for_reassigned_person(
+    hass: HomeAssistant, entry, freezer, phone
+) -> None:
+    freezer.move_to(NOON)
+    anna_phone(hass)
+    anna_is(hass, "not_home")
+    hass.states.async_set("person.ben", "not_home")
+    created = await create(
+        hass,
+        name="Bins",
+        due_after=1,
+        due_unit="hour",
+        grace_period={"minutes": 30},
+        assignees=["person.ben"],
+        notifications={"enabled": True},
+    )
+    await hass.services.async_call(
+        DOMAIN,
+        "reassign",
+        {"chore_id": created["chore_id"], "person": "person.anna"},
+        blocking=True,
+    )
+    await tick(hass, freezer, timedelta(hours=1, seconds=5))
+    anna_is(hass, "home")
+    await hass.async_block_till_done()
+    assert messages(phone) == ["Time to: Bins"]
+
+
+@pytest.mark.parametrize("entry_options", [HOME_ONLY])
+async def test_home_only_still_clears_phones_that_left(
+    hass: HomeAssistant, entry, freezer, phone
+) -> None:
+    freezer.move_to(NOON)
+    anna_phone(hass)
+    anna_is(hass, "home")
+    chore_id = await chore(hass, targets=["person.anna"])
+    await tick(hass, freezer, timedelta(hours=2, seconds=5))
+    assert messages(phone) == ["Time to: Bins"]
+    anna_is(hass, "not_home")
+    await hass.services.async_call(
+        DOMAIN, "complete", {"chore_id": chore_id}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert messages(phone)[1:] == ["clear_notification"]
+
+
+async def test_failing_notify_service_does_not_fail_the_completion(
+    hass: HomeAssistant, entry, freezer, caplog
+) -> None:
+    freezer.move_to(NOON)
+
+    async def broken(call: ServiceCall) -> None:
+        raise TimeoutError("push server")
+
+    hass.services.async_register("notify", "mobile_app_anna_phone", broken)
+    chore_id = await chore(hass)
+    await hass.services.async_call(
+        DOMAIN, "complete", {"chore_id": chore_id}, blocking=True
+    )
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.bins_status").attributes["last_completed"]
+    assert "notify.mobile_app_anna_phone" in caplog.text
 
 
 # --- completion and buttons ------------------------------------------------------
@@ -383,8 +485,14 @@ async def test_digest_and_weekly(hass: HomeAssistant, entry, freezer, phone) -> 
     await hass.services.async_call(
         DOMAIN, "complete", {"chore_id": late["chore_id"]}, blocking=True
     )
-    freezer.move_to("2026-12-06 17:59:30+02:00")
-    await tick(hass, freezer, timedelta(seconds=31))
+    # One timer at a time: timers that are due in the same step fire in no
+    # particular order.
+    await tick(hass, freezer, timedelta(hours=10))  # Saturday 18:01
+    assert len(phone) == 1
+    await tick(hass, freezer, timedelta(hours=14))  # Sunday 08:01
+    assert [c.data["title"] for c in phone] == ["Chores today"] * 2
+    await tick(hass, freezer, timedelta(hours=10))  # Sunday 18:01
+    assert len(phone) == 3
     assert phone[-1].data["title"] == "Chores this week"
     assert messages(phone)[-1].startswith("1 completions (Someone 1). 1 done late")
 

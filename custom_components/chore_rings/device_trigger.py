@@ -10,7 +10,6 @@ from typing import Any, Final
 
 from homeassistant.components.device_automation import DEVICE_TRIGGER_BASE_SCHEMA
 from homeassistant.components.homeassistant.triggers import event as event_trigger
-from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import (
     CONF_DEVICE_ID,
     CONF_DOMAIN,
@@ -31,6 +30,7 @@ from .const import (
     EVENT_SNOOZED,
     EVENT_STATUS_CHANGED,
 )
+from .coordinator import loaded_manager
 
 CONF_CHORE_ID: Final = "chore_id"
 
@@ -73,9 +73,7 @@ async def async_get_trigger_capabilities(
 ) -> dict[str, vol.Schema]:
     """Offer a chore picker; leaving it empty matches every chore."""
     chores: dict[str, str] = {}
-    entries = hass.config_entries.async_entries(DOMAIN)
-    if entries and entries[0].state is ConfigEntryState.LOADED:
-        manager = entries[0].runtime_data
+    if (manager := loaded_manager(hass)) is not None:
         chores = {cid: manager.chore(cid).name for cid in manager.sorted_ids()}
     return {"extra_fields": vol.Schema({vol.Optional(CONF_CHORE_ID): vol.In(chores)})}
 
