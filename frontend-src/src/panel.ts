@@ -20,8 +20,10 @@ import {
   loadPanelView,
   responsible,
   savePanelView,
+  whenText,
   type PanelView,
 } from "./logic";
+import { rowStyles } from "./styles";
 import type { CardConfig, Chore, Status } from "./types";
 
 type Tab = "chores" | "history";
@@ -168,7 +170,7 @@ export class ChoreRingsPanel extends ChoreCardBase {
         const tiles = this.renderTiles(list, size, index);
         index += list.length;
         return html`<section>
-          <h3>${area ? (this.hass?.areas?.[area]?.name ?? area) : this.l("info.no_area")}</h3>
+          <h3>${this.areaName(area)}</h3>
           ${tiles}
         </section>`;
       })}
@@ -177,27 +179,14 @@ export class ChoreRingsPanel extends ChoreCardBase {
 
   private _row(chore: Chore, index: number) {
     const status = liveStatus(chore, this.now);
-    const area = chore.area ? (this.hass?.areas?.[chore.area]?.name ?? chore.area) : null;
+    const area = chore.area ? this.areaName(chore.area) : null;
     const who = responsible(chore)
       .map((p) => personName(this.hass, p))
       .join(", ");
-    const when =
-      status === "done" || status === "paused" || status === "out_of_season" || status === "snoozed"
-        ? this.l(`status.${status}`)
-        : dueText(chore, this.now, this.uiLang);
-    return html`<div class="row" @click=${(ev: Event) => this._details(ev, chore)}>
-      ${this.renderRing(chore, 40, index)}
-      <div class="text">
-        <div class="name-line">${chore.name}</div>
-        <div class="sub">${[when, area, who].filter(Boolean).join(" · ")}</div>
-      </div>
-      <span class="badge ${status}">${this.l(`status.${status}`)}</span>
-    </div>`;
-  }
-
-  private _details(ev: Event, chore: Chore): void {
-    if ((ev.target as HTMLElement).closest("chore-rings-ring")) return;
-    this.openDialog("details", chore.chore_id);
+    // The badge already says "Scheduled", so the line can say when it's due.
+    const when = (status === "scheduled" ? dueText : whenText)(chore, this.now, this.uiLang);
+    const badge = html`<span class="badge ${status}">${this.l(`status.${status}`)}</span>`;
+    return this.renderRow(chore, 40, index, [when, area, who].filter(Boolean).join(" · "), badge);
   }
 
   private _renderHistory() {
@@ -211,6 +200,7 @@ export class ChoreRingsPanel extends ChoreCardBase {
 
   static styles = [
     ChoreCardBase.baseStyles,
+    rowStyles,
     css`
       :host {
         display: block;
@@ -324,26 +314,10 @@ export class ChoreRingsPanel extends ChoreCardBase {
         padding: 4px 0;
       }
       .row {
-        display: flex;
-        align-items: center;
-        gap: 12px;
         padding: 8px 16px;
-        cursor: pointer;
       }
       .row + .row {
         border-top: 1px solid var(--divider-color, #e0e0e0);
-      }
-      .text {
-        flex: 1;
-        min-width: 0;
-      }
-      .name-line {
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .sub {
-        text-align: left;
       }
       .badge {
         font-size: 12px;

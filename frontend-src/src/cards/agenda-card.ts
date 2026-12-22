@@ -4,12 +4,13 @@
  * snooze by the chore's default duration.
  */
 
-import { css, html, nothing } from "lit";
+import { css, html } from "lit";
 import { state } from "lit/decorators.js";
 
+import { haptic, snoozeDefault } from "../actions";
 import { ChoreCardBase } from "../base";
 import { defineElement } from "../define";
-import { agendaGroups, filterChores, liveStatus, type AgendaGroup, dueText } from "../logic";
+import { agendaGroups, filterChores, liveStatus, whenText, type AgendaGroup } from "../logic";
 import type { CardConfig, Chore } from "../types";
 
 const SWIPE_PX = 80;
@@ -68,11 +69,11 @@ export class ChoreRingsAgendaCard extends ChoreCardBase {
       return;
     }
     if (drag.dx >= SWIPE_PX && liveStatus(chore, this.now) !== "done") {
-      window.dispatchEvent(new CustomEvent("haptic", { detail: "success" }));
+      haptic("success");
       await this.completeChore(chore);
     } else if (drag.dx <= -SWIPE_PX) {
-      window.dispatchEvent(new CustomEvent("haptic", { detail: "light" }));
-      await this.snoozeDefault(chore);
+      haptic("light");
+      if (this.hass) await snoozeDefault(this, this.hass, chore.chore_id);
     }
   }
 
@@ -84,14 +85,7 @@ export class ChoreRingsAgendaCard extends ChoreCardBase {
     const size = this.config.ring_size ?? 40;
     let index = 0;
     return html`<ha-card>
-      ${this.config.title || this.config.show_add
-        ? html`<div class="card-header">
-            <span>${this.config.title ?? ""}</span>
-            ${this.config.show_add
-              ? html`<button class="add" aria-label=${this.l("action.create")} @click=${() => this.openDialog("create")}>+</button>`
-              : nothing}
-          </div>`
-        : nothing}
+      ${this.renderHeader()}
       <div class="content">
         ${chores.length
           ? GROUPS.filter((g) => groups[g].length).map(
@@ -107,7 +101,6 @@ export class ChoreRingsAgendaCard extends ChoreCardBase {
   }
 
   private _row(chore: Chore, size: number, index: number) {
-    const status = liveStatus(chore, this.now);
     const dx = this._drag?.id === chore.chore_id && this._drag.locked ? this._drag.dx : 0;
     const action = dx > 0 ? "done" : dx < 0 ? "snooze" : "";
     const armed = Math.abs(dx) >= SWIPE_PX;
@@ -127,9 +120,7 @@ export class ChoreRingsAgendaCard extends ChoreCardBase {
         <div class="text">
           <div class="title">${chore.name}</div>
           <div class="sub">
-            ${status === "scheduled" || status === "paused" || status === "out_of_season" || status === "snoozed"
-              ? this.l(`status.${status}`)
-              : dueText(chore, this.now, this.uiLang)}
+            ${whenText(chore, this.now, this.uiLang)}
           </div>
         </div>
       </div>

@@ -7,7 +7,7 @@ import { LitElement, html, type PropertyValues } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import { defineElement } from "./define";
-import { t } from "./localize";
+import { t, uiLanguage } from "./localize";
 import { subscribeChores } from "./store";
 import type { CardConfig, Chore, HomeAssistant } from "./types";
 
@@ -26,7 +26,7 @@ abstract class ChoreRingsEditorBase extends LitElement {
   }
 
   protected get uiLang(): string {
-    return this.hass?.locale?.language ?? this.hass?.language ?? "en";
+    return uiLanguage(this.hass);
   }
 
   protected willUpdate(changed: PropertyValues<this>): void {

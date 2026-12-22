@@ -70,6 +70,12 @@ export function dueText(chore: Chore, now: number, language = "en"): string {
   return chore.next_due ? relativeTime(chore.next_due, now, language) : usageText(chore, language);
 }
 
+/** When a live chore is due ("in 3 days"), and just the status otherwise ("Paused"). */
+export function whenText(chore: Chore, now: number, language = "en"): string {
+  const status = liveStatus(chore, now);
+  return LIVE.has(status) ? dueText(chore, now, language) : t(language, `status.${status}`);
+}
+
 /**
  * One short line for a compact card: when a live chore is due ("in 3 days",
  * or its use so far), led by the status once it is due or overdue

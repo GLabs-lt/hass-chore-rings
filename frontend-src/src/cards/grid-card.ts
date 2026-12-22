@@ -25,11 +25,6 @@ export class ChoreRingsGridCard extends ChoreCardBase {
     return { columns: 12, min_columns: 6 };
   }
 
-  private _areaName(area: string | null): string {
-    if (!area) return this.l("info.no_area");
-    return this.hass?.areas?.[area]?.name ?? area;
-  }
-
   protected render() {
     const placeholder = this.renderState();
     if (placeholder) return html`<ha-card>${placeholder}</ha-card>`;
@@ -43,22 +38,13 @@ export class ChoreRingsGridCard extends ChoreCardBase {
       index += list.length;
       return out;
     };
-    const header =
-      this.config.title || this.config.show_add
-        ? html`<div class="card-header">
-            <span>${this.config.title ?? ""}</span>
-            ${this.config.show_add
-              ? html`<button class="add" aria-label=${this.l("action.create")} @click=${() => this.openDialog("create")}>+</button>`
-              : nothing}
-          </div>`
-        : nothing;
     let body;
     if (!chores.length) {
       body = this.renderEmpty();
     } else if (grouped) {
       body = [...groupByArea(chores)].map(
         ([area, list]) => html`<section>
-          <h3>${this._areaName(area)}</h3>
+          <h3>${this.areaName(area)}</h3>
           ${tiles(list)}
         </section>`,
       );
@@ -66,7 +52,7 @@ export class ChoreRingsGridCard extends ChoreCardBase {
       body = tiles(chores);
     }
     return html`<ha-card>
-      ${header}
+      ${this.renderHeader()}
       ${this.snapshot!.household_paused ? html`<div class="banner">${this.l("info.vacation")}</div>` : nothing}
       <div class="content">${body}</div>
       ${this.renderDialog()}

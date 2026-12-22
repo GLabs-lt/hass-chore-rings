@@ -7,13 +7,14 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { property, state } from "lit/decorators.js";
 
-import { complete, undo } from "./actions";
+import { complete, haptic, undo } from "./actions";
 import { defineElement } from "./define";
-import { liveProgress, liveStatus, overdueBadge, dueText } from "./logic";
-import { t } from "./localize";
+import { liveProgress, liveStatus, overdueBadge, whenText } from "./logic";
+import { t, uiLanguage } from "./localize";
 import "./ring";
 import { resolveAnimations } from "./ring";
 import { subscribeChores } from "./store";
+import { ringColors } from "./styles";
 import { choreForEntity } from "./tile-feature-logic";
 import type { Chore, HomeAssistant } from "./types";
 
@@ -51,7 +52,7 @@ export class ChoreRingsCompleteFeature extends LitElement {
   }
 
   private get _lang(): string {
-    return this.hass?.locale?.language ?? this.hass?.language ?? "en";
+    return uiLanguage(this.hass);
   }
 
   connectedCallback(): void {
@@ -80,7 +81,7 @@ export class ChoreRingsCompleteFeature extends LitElement {
     if (!this.hass) return;
     if (canUndo) await undo(this, this.hass, chore.chore_id);
     else {
-      window.dispatchEvent(new CustomEvent("haptic", { detail: "success" }));
+      haptic("success");
       await complete(this, this.hass, chore.chore_id);
     }
   }
@@ -91,10 +92,6 @@ export class ChoreRingsCompleteFeature extends LitElement {
     const l = (key: string) => t(this._lang, key);
     const status = liveStatus(chore, this._now);
     const canUndo = chore.undo_until !== null && Date.parse(chore.undo_until) > this._now;
-    const when =
-      status === "done" || status === "paused" || status === "snoozed"
-        ? l(`status.${status}`)
-        : dueText(chore, this._now, this._lang);
     return html`<div class="feature">
       <chore-rings-ring
         .progress=${liveProgress(chore, this._now)}
@@ -108,7 +105,7 @@ export class ChoreRingsCompleteFeature extends LitElement {
         .tappable=${false}
         .label=${`${chore.name}: ${l(`status.${status}`)}`}
       ></chore-rings-ring>
-      <span class="when">${when}</span>
+      <span class="when">${whenText(chore, this._now, this._lang)}</span>
       ${status !== "done" || canUndo
         ? html`<button class=${canUndo ? "undo" : ""} @click=${(ev: Event) => this._press(ev, chore, canUndo)}>
             ${canUndo ? l("action.undo") : l("action.complete")}
@@ -117,13 +114,8 @@ export class ChoreRingsCompleteFeature extends LitElement {
     </div>`;
   }
 
-  static styles = css`
+  static styles = [ringColors, css`
     :host {
-      --chore-rings-on-track: var(--success-color, #43a047);
-      --chore-rings-due-soon: var(--warning-color, #ffa600);
-      --chore-rings-due: var(--accent-color, #ff9800);
-      --chore-rings-overdue: var(--error-color, #db4437);
-      --chore-rings-idle: var(--disabled-text-color, #9e9e9e);
       display: block;
     }
     .feature {
@@ -166,7 +158,7 @@ export class ChoreRingsCompleteFeature extends LitElement {
         transition: none;
       }
     }
-  `;
+  `];
 }
 
 interface FeatureEntry {

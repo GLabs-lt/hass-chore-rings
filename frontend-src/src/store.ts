@@ -1,6 +1,10 @@
 /**
  * One shared subscription to `chore_rings/subscribe` per connection. Every
  * card on a dashboard reads from it, so the server sends each change once.
+ *
+ * Subscribing fails while the integration isn't loaded, such as when a
+ * dashboard opens during Home Assistant's startup, so it is tried again for as
+ * long as a card is listening.
  */
 
 import type { HomeAssistant, Snapshot } from "./types";
@@ -12,39 +16,47 @@ interface Entry {
   snapshot?: Snapshot;
   error?: string;
   unsubscribe?: Promise<() => Promise<void>>;
+  retry?: ReturnType<typeof setTimeout>;
 }
+
+/** Wait this long after a failed attempt, doubling up to the maximum. */
+export const RETRY_MS = 5_000;
+export const RETRY_MAX_MS = 60_000;
 
 const entries = new WeakMap<object, Entry>();
 
+function connect(connection: HomeAssistant["connection"], entry: Entry, retryMs = RETRY_MS): void {
+  entry.retry = undefined;
+  entry.unsubscribe = connection.subscribeMessage<Snapshot>(
+    (snapshot) => {
+      entry.snapshot = snapshot;
+      entry.error = undefined;
+      entry.listeners.forEach((l) => l(snapshot));
+    },
+    { type: "chore_rings/subscribe" },
+  );
+  entry.unsubscribe.catch((err: { code?: string } | undefined) => {
+    entry.error = err?.code ?? "error";
+    entry.listeners.forEach((l) => l(undefined, entry.error));
+    if (entry.listeners.size) {
+      entry.retry = setTimeout(() => connect(connection, entry, Math.min(retryMs * 2, RETRY_MAX_MS)), retryMs);
+    }
+  });
+}
+
 export function subscribeChores(hass: HomeAssistant, listener: Listener): () => void {
   const key = hass.connection as object;
-  let entry = entries.get(key);
-  if (!entry) {
-    const created: Entry = { listeners: new Set() };
-    entry = created;
-    entries.set(key, created);
-    created.unsubscribe = hass.connection.subscribeMessage<Snapshot>(
-      (snapshot) => {
-        created.snapshot = snapshot;
-        created.error = undefined;
-        created.listeners.forEach((l) => l(snapshot));
-      },
-      { type: "chore_rings/subscribe" },
-    );
-    created.unsubscribe.catch((err: { code?: string; message?: string }) => {
-      created.error = err?.code ?? "error";
-      created.listeners.forEach((l) => l(undefined, created.error));
-      entries.delete(key);
-    });
+  const entry: Entry = entries.get(key) ?? { listeners: new Set() };
+  entry.listeners.add(listener);
+  if (!entries.has(key)) {
+    entries.set(key, entry);
+    connect(hass.connection, entry);
   }
-  const current = entry;
-  current.listeners.add(listener);
-  if (current.snapshot || current.error) listener(current.snapshot, current.error);
+  if (entry.snapshot || entry.error) listener(entry.snapshot, entry.error);
   return () => {
-    current.listeners.delete(listener);
-    if (current.listeners.size === 0) {
-      entries.delete(key);
-      current.unsubscribe?.then((unsub) => unsub()).catch(() => undefined);
-    }
+    if (!entry.listeners.delete(listener) || entry.listeners.size) return;
+    entries.delete(key);
+    clearTimeout(entry.retry);
+    entry.unsubscribe?.then((unsub) => unsub()).catch(() => undefined);
   };
 }

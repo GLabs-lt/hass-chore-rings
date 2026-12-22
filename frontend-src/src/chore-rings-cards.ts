@@ -4,6 +4,7 @@
  * on every dashboard, so no resource needs adding.
  */
 
+import { version } from "../package.json";
 import "./cards/agenda-card";
 import "./cards/grid-card";
 import "./cards/history-card";
@@ -14,8 +15,6 @@ import "./editor";
 import "./panel";
 import { registerTileFeature } from "./tile-feature";
 import { t } from "./localize";
-
-export const CARD_VERSION = "0.9.1";
 
 interface CustomCardEntry {
   type: string;
@@ -54,4 +53,4 @@ for (const [type, key] of [
 
 registerTileFeature(language);
 
-console.info(`%c CHORE-RINGS-CARDS %c ${CARD_VERSION} `, "color: white; background: #2e7d32", "");
+console.info(`%c CHORE-RINGS-CARDS %c ${version} `, "color: white; background: #2e7d32", "");

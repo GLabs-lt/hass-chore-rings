@@ -21,7 +21,7 @@ import {
   fromLocalInput,
   usageText,
 } from "./logic";
-import { t } from "./localize";
+import { t, uiLanguage } from "./localize";
 import "./ring";
 import type { AnimationMode, Chore, Completion, HomeAssistant } from "./types";
 
@@ -50,7 +50,7 @@ export class ChoreRingsDialog extends LitElement {
   private _pressOnBackdrop = false;
 
   private get _lang(): string {
-    return this.hass?.locale?.language ?? this.hass?.language ?? "en";
+    return uiLanguage(this.hass);
   }
 
   async open(mode: DialogMode): Promise<void> {
@@ -70,15 +70,19 @@ export class ChoreRingsDialog extends LitElement {
 
   private async _loadHistory(): Promise<void> {
     if (!this.hass || !this.chore) return;
+    const id = this.chore.chore_id;
+    let items: Completion[] = [];
     try {
       const result = await this.hass.callWS<{ completions: Completion[] }>({
         type: "chore_rings/history",
-        chore_id: this.chore.chore_id,
+        chore_id: id,
       });
-      this._history = result.completions;
+      items = result.completions;
     } catch {
-      this._history = [];
+      // Shown as no history.
     }
+    // The dialog may show another chore by the time the answer arrives.
+    if (this.chore?.chore_id === id) this._history = items;
   }
 
   protected updated(changed: Map<string, unknown>): void {

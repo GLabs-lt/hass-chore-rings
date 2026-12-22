@@ -12,7 +12,7 @@ import { defineElement } from "./define";
 import { suggestEmoji } from "./emoji";
 import "./emoji-picker";
 import { draftFrom, draftToData, setRepeats, type Draft } from "./form-data";
-import { t } from "./localize";
+import { t, uiLanguage } from "./localize";
 import type { Chore, HomeAssistant, Rotation, Unit } from "./types";
 
 const UNITS: Unit[] = ["hour", "day", "week", "month", "year"];
@@ -26,8 +26,14 @@ export class ChoreRingsForm extends LitElement {
   /** The user picked an emoji, so stop guessing one from the name. */
   private _emojiPicked = false;
 
+  /** The chore as it was when editing started; only what differs from it is saved. */
+  private _original?: Chore;
+
   protected willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has("chore")) {
+    // `chore` is a new object after every server update, for any chore. Only
+    // another chore starts a new draft, or typing would be lost mid-edit.
+    if (changed.has("chore") && this.chore?.chore_id !== this._original?.chore_id) {
+      this._original = this.chore;
       this._draft = draftFrom(this.chore);
       this._more = false;
       this._emojiPicked = Boolean(this.chore);
@@ -35,7 +41,7 @@ export class ChoreRingsForm extends LitElement {
   }
 
   private get _lang(): string {
-    return this.hass?.locale?.language ?? this.hass?.language ?? "en";
+    return uiLanguage(this.hass);
   }
 
   private _set<K extends keyof Draft>(key: K, value: Draft[K]): void {
@@ -57,7 +63,7 @@ export class ChoreRingsForm extends LitElement {
     }
     this.dispatchEvent(
       new CustomEvent("form-submit", {
-        detail: draftToData(this._draft, this.chore),
+        detail: draftToData(this._draft, this._original),
         bubbles: true,
         composed: true,
       }),
@@ -93,7 +99,7 @@ export class ChoreRingsForm extends LitElement {
           type="checkbox"
           .checked=${d.repeats}
           @change=${(e: Event) =>
-            (this._draft = setRepeats(this._draft, (e.target as HTMLInputElement).checked, this.chore))}
+            (this._draft = setRepeats(this._draft, (e.target as HTMLInputElement).checked, this._original))}
         />
         ${l("field.repeats")}
       </label>
@@ -224,7 +230,7 @@ export class ChoreRingsForm extends LitElement {
           .checked=${d.priority === "high"}
           @change=${(e: Event) => this._set(
               "priority",
-              (e.target as HTMLInputElement).checked ? "high" : this.chore?.priority === "low" ? "low" : "normal",
+              (e.target as HTMLInputElement).checked ? "high" : this._original?.priority === "low" ? "low" : "normal",
             )}
         />
         <span>
