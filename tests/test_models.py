@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from homeassistant.core import HomeAssistant
+import pytest
 
 from custom_components.chore_rings.const import STORAGE_KEY
 from custom_components.chore_rings.models import (
@@ -120,3 +121,25 @@ async def test_store_migrates_from_1_1(hass: HomeAssistant, hass_storage) -> Non
     assert loaded.states["abc"].assignee is None
     # No totals yet, so the stored completions get written on the next start.
     assert loaded.statistics == {}
+
+
+@pytest.mark.parametrize(
+    ("model", "field"),
+    [
+        (Chore, "start"),
+        (ChoreState, "cycle_start"),
+        (ChoreState, "next_due"),
+        (Completion, "completed_at"),
+    ],
+)
+def test_missing_required_datetime_is_rejected(model: type, field: str) -> None:
+    """Stored data without a date that a model needs fails with a clear error."""
+    data = {
+        "start": NOW.isoformat(),
+        "cycle_start": NOW.isoformat(),
+        "next_due": NOW.isoformat(),
+        "completed_at": NOW.isoformat(),
+        field: None,
+    }
+    with pytest.raises(ValueError, match="Missing datetime"):
+        model.from_dict(data)

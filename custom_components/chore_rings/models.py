@@ -114,6 +114,13 @@ def _dt(value: str | None) -> datetime | None:
     return parsed
 
 
+def _required_dt(value: str | None) -> datetime:
+    parsed = _dt(value)
+    if parsed is None:
+        raise ValueError("Missing datetime")
+    return parsed
+
+
 def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value is not None else None
 
@@ -320,8 +327,7 @@ class Chore:
     def from_dict(cls, data: dict[str, Any]) -> Self:
         """Load from the store."""
         season = data.get("season")
-        start = _dt(data["start"])
-        assert start is not None
+        start = _required_dt(data["start"])
         return cls(
             id=data["id"],
             name=data["name"],
@@ -432,10 +438,8 @@ class ChoreState:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
         """Load from the store."""
-        cycle_start = _dt(data["cycle_start"])
-        next_due = _dt(data["next_due"])
-        assert cycle_start is not None
-        assert next_due is not None
+        cycle_start = _required_dt(data["cycle_start"])
+        next_due = _required_dt(data["next_due"])
         return cls(
             cycle_start=cycle_start,
             next_due=next_due,
@@ -504,10 +508,8 @@ class Completion:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Self:
         """Load from the store."""
-        completed_at = _dt(data["completed_at"])
-        logged_at = _dt(data.get("logged_at") or data["completed_at"])
-        assert completed_at is not None
-        assert logged_at is not None
+        completed_at = _required_dt(data["completed_at"])
+        logged_at = _required_dt(data.get("logged_at") or data["completed_at"])
         return cls(
             id=data["id"],
             chore_id=data["chore_id"],

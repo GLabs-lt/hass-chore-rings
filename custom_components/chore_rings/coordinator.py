@@ -926,8 +926,8 @@ class ChoreManager:
         if last is not None and chore.is_repeating and chore.usage_only:
             new.cycle_start = new.next_due = last
         elif last is not None and chore.is_repeating:
-            assert chore.due_every is not None
-            assert chore.due_unit is not None
+            if chore.due_every is None or chore.due_unit is None:
+                raise ValueError(f"Repeating chore {chore.id} has no interval")
             new.cycle_start = last
             if chore.repeat_from is RepeatFrom.LAST_COMPLETION:
                 new.next_due = add_interval(
@@ -1293,9 +1293,8 @@ def next_assignee(
     if chore.rotation is Rotation.ROUND_ROBIN:
         done_by = completions[-1].completed_by if completions else None
         turn = done_by if done_by in people else current
-        if turn not in people:
+        if turn is None or turn not in people:
             return people[0]
-        assert turn is not None
         return people[(people.index(turn) + 1) % len(people)]
     oldest = datetime.min.replace(tzinfo=dt_util.UTC)
     last_done: dict[str, datetime] = {}

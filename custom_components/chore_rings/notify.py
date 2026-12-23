@@ -103,9 +103,8 @@ def quiet_hours_end(
 ) -> datetime | None:
     """Return when the current quiet hours end, or None outside them."""
     local = dt_util.as_local(now)
-    if not in_quiet_hours(local.time(), start, end):
+    if end is None or not in_quiet_hours(local.time(), start, end):
         return None
-    assert end is not None
     candidate = local.replace(hour=end.hour, minute=end.minute, second=0, microsecond=0)
     if candidate <= local:
         candidate += timedelta(days=1)
